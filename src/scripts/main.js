@@ -4,6 +4,7 @@
 // ============================================================
 
 import { bindCardFx, bindGlowFocus } from './card-fx.js';
+import { api, ApiError } from '../lib/api';
 
 const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const CSS_SCROLL_DRIVEN = typeof CSS !== 'undefined' && !!CSS.supports && CSS.supports('animation-timeline: scroll()');
@@ -93,6 +94,10 @@ function updateScroll() {
   }
   if (siteHeader) {
     siteHeader.classList.toggle('scrolled', scrollTop > 80);
+  }
+  const btt = document.getElementById('backToTop');
+  if (btt) {
+    btt.classList.toggle('visible', scrollTop > 600);
   }
   if (!prefersReducedMotion && scrollTop < window.innerHeight && heroVisual) {
     heroVisual.style.transform = `translateY(${scrollTop * -0.08}px)`;
@@ -324,8 +329,9 @@ function initStacking() {
   if (!stackCards.length) return;
 
   if (projectProgressDots && progressAnchors.length) {
+    const sepIdx = progressAnchors.findIndex(el => !el.classList.contains('project-card'));
     projectProgressDots.innerHTML = progressAnchors.map((_, i) =>
-      (i === 3 ? '<span class="project-progress-sep" aria-hidden="true"></span>' : '') +
+      (sepIdx > 0 && i === sepIdx ? '<span class="project-progress-sep" aria-hidden="true"></span>' : '') +
       `<span class="project-progress-dot${i === 0 ? ' active' : ''}" data-project-dot="${i}"></span>`
     ).join('');
   }
@@ -458,7 +464,11 @@ window.addEventListener('resize', () => {
 });
 
 // ═══ TIMELINE DRAWING ═══
+const timelineTriggers = [];
 function initTimelines() {
+  timelineTriggers.forEach(t => t.kill());
+  timelineTriggers.length = 0;
+
   document.querySelectorAll('.timeline').forEach(tl => {
     const fill = tl.querySelector('.timeline-track-fill');
     const dots = tl.querySelectorAll('.timeline-dot');
@@ -466,10 +476,12 @@ function initTimelines() {
 
     if (fill) {
       if (hasGsap) {
-        gsap.to(fill, {
+        const tween = gsap.to(fill, {
           height: '100%', ease: 'none',
           scrollTrigger: { trigger: tl, start: 'top 70%', end: 'bottom 60%', scrub: 0.8 }
         });
+        if (tween.scrollTrigger) timelineTriggers.push(tween.scrollTrigger);
+        timelineTriggers.push(tween);
       } else {
         fill.style.height = '100%';
       }
@@ -482,14 +494,14 @@ function initTimelines() {
       };
 
       if (hasGsap) {
-        ScrollTrigger.create({
+        timelineTriggers.push(ScrollTrigger.create({
           trigger: item, start: 'top 82%',
           onEnter: activateItem, onEnterBack: activateItem,
           onLeaveBack: () => {
             if (dots[i]) dots[i].classList.remove('active');
             if (contents[i]) contents[i].classList.remove('active');
           }
-        });
+        }));
       } else {
         const tlObserver = new IntersectionObserver((entries) => {
           entries.forEach(entry => {
@@ -557,20 +569,41 @@ function initScrollAnchors() {
       }
     };
   });
-
-  const btt = document.getElementById('backToTop');
-  if (btt) {
-    window.addEventListener('scroll', () => btt.classList.toggle('visible', window.scrollY > 600), { passive: true });
-  }
 }
 
 // ═══ MOBILE PROJECT TABS ═══
+let mobileTabScrollBound = false;
+function updateMobileProjectTabs() {
+  if (window.innerWidth > 768) return;
+  const tabsContainer = document.getElementById('mobileProjectTabs');
+  if (!tabsContainer) return;
+  const buttons = tabsContainer.querySelectorAll('.mobile-tab-btn');
+  const sections = [
+    { target: document.getElementById('projects'), btn: buttons[0] },
+    { target: document.querySelector('.projects-stack--feature'), btn: buttons[1] },
+    { target: document.getElementById('bandDepth'), btn: buttons[2] },
+    { target: document.getElementById('bandIndex'), btn: buttons[3] },
+  ].filter(item => item.target && item.btn);
+  if (!sections.length) return;
+
+  const scrollPos = window.scrollY + 180;
+  let activeIndex = 0;
+  sections.forEach((s, idx) => {
+    if (s.target.offsetTop <= scrollPos) {
+      activeIndex = idx;
+    }
+  });
+  buttons.forEach((b, idx) => {
+    b.classList.toggle('active', idx === activeIndex);
+  });
+}
+
 function initMobileProjectTabs() {
   const tabsContainer = document.getElementById('mobileProjectTabs');
   if (!tabsContainer) return;
   const buttons = tabsContainer.querySelectorAll('.mobile-tab-btn');
   if (!buttons.length) return;
-  
+
   buttons.forEach(btn => {
     btn.onclick = () => {
       const targetSelector = btn.getAttribute('data-target');
@@ -588,31 +621,18 @@ function initMobileProjectTabs() {
     };
   });
 
-  const sections = [
-    { target: document.getElementById('projects'), btn: buttons[0] },
-    { target: document.querySelector('.projects-stack--feature'), btn: buttons[1] },
-    { target: document.getElementById('bandDepth'), btn: buttons[2] },
-    { target: document.getElementById('bandIndex'), btn: buttons[3] },
-  ].filter(item => item.target && item.btn);
-
-  let tabScrollTimer = null;
-  window.addEventListener('scroll', () => {
-    if (window.innerWidth > 768) return;
-    if (tabScrollTimer) return;
-    tabScrollTimer = requestAnimationFrame(() => {
-      const scrollPos = window.scrollY + 180;
-      let activeIndex = 0;
-      sections.forEach((s, idx) => {
-        if (s.target.offsetTop <= scrollPos) {
-          activeIndex = idx;
-        }
+  if (!mobileTabScrollBound) {
+    mobileTabScrollBound = true;
+    let tabScrollTimer = null;
+    window.addEventListener('scroll', () => {
+      if (window.innerWidth > 768 || tabScrollTimer) return;
+      tabScrollTimer = requestAnimationFrame(() => {
+        updateMobileProjectTabs();
+        tabScrollTimer = null;
       });
-      buttons.forEach((b, idx) => {
-        b.classList.toggle('active', idx === activeIndex);
-      });
-      tabScrollTimer = null;
-    });
-  }, { passive: true });
+    }, { passive: true });
+  }
+  updateMobileProjectTabs();
 }
 
 // ═══ CONTACT FORM ═══
@@ -628,16 +648,17 @@ window.handleContactSubmit = async function(e) {
   const mailto = `contact@qtxingyue.me?subject=${encodeURIComponent(`QT新月 作品集留言 - ${payload.name}`)}&body=${encodeURIComponent(bodyText)}`;
 
   try {
-    const res = await fetch('/api/contact', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    if (res.ok) { msg.textContent = '发送成功！感谢你的留言 ✦'; form.reset(); }
-    else { const err = await res.json(); msg.className = 'form-msg error'; msg.textContent = err.detail || '发送失败'; }
-  } catch(e) {
-    window.location.href = 'mailto:' + mailto;
-    msg.textContent = '已唤起邮件客户端，请手动发送；或尝试通过 GitHub 联系。';
+    await api.contact(payload);
+    msg.textContent = '发送成功！感谢你的留言 ✦';
+    form.reset();
+  } catch (err) {
+    if (err instanceof ApiError) {
+      msg.className = 'form-msg error';
+      msg.textContent = err.detail || '发送失败';
+    } else {
+      window.location.href = 'mailto:' + mailto;
+      msg.textContent = '已唤起邮件客户端，请手动发送；或尝试通过 GitHub 联系。';
+    }
   }
 };
 

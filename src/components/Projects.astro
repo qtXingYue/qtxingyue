@@ -9,18 +9,18 @@ import { featured, projectsFeature, projectsDepth, projectsIndex } from '../data
     <p class="section-label reveal">项目</p>
     <h2 class="section-title reveal">项目作品</h2>
     <div class="section-divider reveal"></div>
-    <p class="projects-legend reveal">15 个项目 · 4 篇特写 · 6 个专题 · 5 则索引</p>
+    <p class="projects-legend reveal">{projectsFeature.length + projectsDepth.length + projectsIndex.length} 个项目 · {projectsFeature.length} 篇特写 · {projectsDepth.length} 个专题 · {projectsIndex.length} 则索引</p>
 
     <!-- 移动端专属吸顶分类筛选胶囊条 -->
     <nav class="mobile-project-tabs reveal" id="mobileProjectTabs" aria-label="项目分类导航">
       <button type="button" class="mobile-tab-btn active" data-target="#projects">全部</button>
-      <button type="button" class="mobile-tab-btn" data-target=".projects-stack--feature">⭐ 特写 (3)</button>
-      <button type="button" class="mobile-tab-btn" data-target="#bandDepth">🔬 专题 (6)</button>
-      <button type="button" class="mobile-tab-btn" data-target="#bandIndex">📋 索引 (5)</button>
+      <button type="button" class="mobile-tab-btn" data-target=".projects-stack--feature">⭐ 特写 ({projectsFeature.length})</button>
+      <button type="button" class="mobile-tab-btn" data-target="#bandDepth">🔬 专题 ({projectsDepth.length})</button>
+      <button type="button" class="mobile-tab-btn" data-target="#bandIndex">📋 索引 ({projectsIndex.length})</button>
     </nav>
 
     <aside class="project-progress" id="projectProgress" aria-hidden="true">
-      <span class="project-progress-count" id="projectProgressCount"><b>01</b><small>/ 05</small></span>
+      <span class="project-progress-count" id="projectProgressCount"><b>01</b><small>/ {String(projectsFeature.length + 2).padStart(2, '0')}</small></span>
       <span class="project-progress-type" id="projectProgressType">核心工程</span>
       <span class="project-progress-name" id="projectProgressName">多平台广告数据爬取系统</span>
       <span class="project-progress-dots" id="projectProgressDots"></span>

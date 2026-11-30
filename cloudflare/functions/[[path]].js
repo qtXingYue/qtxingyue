@@ -34,14 +34,18 @@ if (i > 0) out[part.slice(0, i).trim()] = part.slice(i + 1).trim();
 }
 return out;
 }
+function constantTimeEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
 async function checkAuth(request, env) {
-if (!env.ADMIN_PASS) return false;
-const token = parseCookies(request)["admin_token"] || "";
-const expected = await sha256hex(env.ADMIN_PASS);
-if (token.length!== expected.length) return false;
-let diff = 0;
-for (let i = 0; i < token.length; i++) diff |= token.charCodeAt(i) ^ expected.charCodeAt(i);
-return diff === 0;
+  if (!env.ADMIN_PASS) return false;
+  const token = parseCookies(request)["admin_token"] || "";
+  const expected = await sha256hex(env.ADMIN_PASS);
+  return constantTimeEqual(token, expected);
 }
 
 // ---------- 限流（内存版，与原版语义一致：窗口内计数） ----------
@@ -279,27 +283,57 @@ async function getArticle(env, slug) {
 async function adminLogin(request, env) {
   if (rateLimited(`login:${clientIP(request)}`, 5)) return err(429, RATE_MSG);
   const data = await request.json().catch(() => ({}));
-  if (env.ADMIN_PASS && data.password === env.ADMIN_PASS) {
-    const token = await sha256hex(env.ADMIN_PASS);
-    return json(
-      { ok: true },
-      200,
-      {
-        "Set-Cookie": `admin_token=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${COOKIE_MAX_AGE}`,
-      }
-    );
+  const inputPass = typeof data.password === "string" ? data.password : "";
+  if (env.ADMIN_PASS && inputPass) {
+    const [givenHash, expectedHash] = await Promise.all([
+      sha256hex(inputPass),
+      sha256hex(env.ADMIN_PASS),
+    ]);
+    if (constantTimeEqual(givenHash, expectedHash)) {
+      return json(
+        { ok: true },
+        200,
+        {
+          "Set-Cookie": `admin_token=${expectedHash}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${COOKIE_MAX_AGE}`,
+        }
+      );
+    }
   }
   return err(401, "Wrong password");
+}
+function adminLogout() {
+  return json(
+    { ok: true },
+    200,
+    {
+      "Set-Cookie": "admin_token=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0",
+    }
+  );
 }
 async function adminArticles(env) {
   const { results } = await env.DB.prepare("SELECT * FROM articles ORDER BY id DESC").all();
   return json(results || []);
 }
+function parseArticlePayload(data) {
+  const title = String(data?.title || "").trim().slice(0, 200);
+  const slug = String(data?.slug || "").trim().slice(0, 120);
+  const excerpt = String(data?.excerpt || "").trim().slice(0, 500);
+  const content = String(data?.content || "");
+  if (!title || !slug || !content.trim()) {
+    return { error: err(400, "标题、Slug 和正文不能为空") };
+  }
+  if (!/^[a-zA-Z0-9_-]+$/.test(slug)) {
+    return { error: err(400, "Slug 仅允许字母、数字、中划线和下划线") };
+  }
+  return { title, slug, excerpt, content };
+}
 async function createArticle(request, env) {
   const data = await request.json().catch(() => ({}));
+  const parsed = parseArticlePayload(data);
+  if (parsed.error) return parsed.error;
   try {
     await env.DB.prepare("INSERT INTO articles (title, slug, excerpt, content) VALUES (?,?,?,?)")
-      .bind(data.title, data.slug, data.excerpt || "", data.content)
+      .bind(parsed.title, parsed.slug, parsed.excerpt, parsed.content)
       .run();
   } catch (e) {
     if (String(e).includes("UNIQUE")) return err(400, "Slug already exists");
@@ -310,11 +344,19 @@ async function createArticle(request, env) {
 }
 async function updateArticle(request, env, id) {
   const data = await request.json().catch(() => ({}));
-  await env.DB.prepare(
-    "UPDATE articles SET title=?, slug=?, excerpt=?, content=?, updated_at=CURRENT_TIMESTAMP WHERE id=?"
-  )
-    .bind(data.title, data.slug, data.excerpt || "", data.content, id)
-    .run();
+  const parsed = parseArticlePayload(data);
+  if (parsed.error) return parsed.error;
+  try {
+    const res = await env.DB.prepare(
+      "UPDATE articles SET title=?, slug=?, excerpt=?, content=?, updated_at=CURRENT_TIMESTAMP WHERE id=?"
+    )
+      .bind(parsed.title, parsed.slug, parsed.excerpt, parsed.content, id)
+      .run();
+    if (res?.meta?.changes === 0) return err(404, "文章不存在");
+  } catch (e) {
+    if (String(e).includes("UNIQUE")) return err(400, "Slug already exists");
+    throw e;
+  }
   _kb = null;
   return json({ ok: true });
 }
@@ -409,12 +451,14 @@ async function submitContact(request, env) {
   if (rateLimited(`contact:${clientIP(request)}`, 5)) return err(429, RATE_MSG);
   try {
     const data = await request.json();
+    const name = String(data.name || "").trim().slice(0, 100);
+    const email = String(data.email || "").trim().slice(0, 200);
+    const message = String(data.message || "").trim().slice(0, 2000);
+    if (!name || !email || !message) {
+      return err(400, "请填写完整的姓名、邮箱和留言内容");
+    }
     await env.DB.prepare("INSERT INTO contacts (name, email, message) VALUES (?,?,?)")
-      .bind(
-        String(data.name || "").slice(0, 100),
-        String(data.email || "").slice(0, 200),
-        String(data.message || "").slice(0, 2000)
-      )
+      .bind(name, email, message)
       .run();
     return json({ ok: true });
   } catch {
@@ -598,7 +642,7 @@ async function adminDeleteReply(env, rid) {
   await env.DB.prepare("DELETE FROM hermes_replies WHERE id=?").bind(rid).run();
   return json({ ok: true });
 }
-async function adminReplyContact(request, env, contactId) {
+async function adminReplyContact(_request, env, contactId) {
   const contact = await env.DB.prepare("SELECT * FROM contacts WHERE id=?").bind(contactId).first();
   if (!contact) return err(404, "留言不存在");
   const user = `访客 ${contact.name} 发来留言：\n${contact.message}\n\n请以 QT新月（钟文清）的口吻，写一封友好、真诚的回复邮件，150字以内，包含感谢、回应留言要点、以及欢迎进一步交流。`;
@@ -640,8 +684,9 @@ export async function onRequest(context) {
     if (p.startsWith("/uploads/") && m === "GET")
       return await serveUpload(request, env, decodeURIComponent(p.slice("/uploads/".length)));
 
-    // 后台登录（不需要已有会话）
+    // 后台登录/登出（不需要已有会话）
     if (p === "/api/admin/login" && m === "POST") return await adminLogin(request, env);
+    if (p === "/api/admin/logout" && m === "POST") return adminLogout();
 
     // 后台接口（统一鉴权）
     if (p.startsWith("/api/admin/") || p === "/api/analytics/summary") {

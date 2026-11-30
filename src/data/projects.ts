@@ -241,7 +241,7 @@ const byNum = (n: string): Project => {
 const tier = (nums: string[]): Project[] =>
   nums.map(byNum).sort((a, b) => a.num.localeCompare(b.num));
 
-/** 特写级：工程体量最大、有硬指标的三个 */
+/** 特写级：工程体量最大、有硬指标的四个（01, 03, 04, 15） */
 export const projectsFeature: Project[] = tier(['01', '03', '04', '15']);
 /** 专题级：有完整技术拆解、但没有生产体量的六个 */
 export const projectsDepth: Project[] = tier(['02', '05', '06', '08', '10', '12']);

@@ -9,12 +9,35 @@ export type ArticleSummary = components['schemas']['ArticleSummary'];
 export type ArticleDetail = components['schemas']['ArticleDetail'];
 export type ChatReply = components['schemas']['ChatReply'];
 
+export interface ContactPayload {
+  name: string;
+  email: string;
+  message: string;
+}
+
+export class ApiError extends Error {
+  status: number;
+  detail?: string;
+  constructor(status: number, url: string, detail?: string) {
+    super(detail || `API ${status} ${url}`);
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { headers: JSON_HEADERS, ...init });
   if (!res.ok) {
-    throw new Error(`API ${res.status} ${url}`);
+    let detail: string | undefined;
+    try {
+      const data = (await res.json()) as { detail?: string };
+      detail = data?.detail;
+    } catch {
+      /* 非 JSON 错误响应 */
+    }
+    throw new ApiError(res.status, url, detail);
   }
   return (await res.json()) as T;
 }
@@ -31,6 +54,13 @@ export const api = {
     request<ChatReply>('/api/chat/assistant', {
       method: 'POST',
       body: JSON.stringify({ prompt }),
+    }),
+
+  /** 提交联系表单留言 */
+  contact: (payload: ContactPayload) =>
+    request<{ ok: boolean }>('/api/contact', {
+      method: 'POST',
+      body: JSON.stringify(payload),
     }),
 
   /** 访问打点 */

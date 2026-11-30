@@ -40,9 +40,9 @@ const archDiagram = `              <span class="dim">用户浏览器 / 移动端
 
   <div class="container">
     <div class="stats-strip">
-      <div class="stat-item"><div class="num">21</div><div class="label">独立编译页面</div></div>
+      <div class="stat-item"><div class="num">22</div><div class="label">独立编译页面</div></div>
       <div class="stat-item"><div class="num">15</div><div class="label">实战项目展示</div></div>
-      <div class="stat-item"><div class="num">22</div><div class="label">边缘 API 路由</div></div>
+      <div class="stat-item"><div class="num">23</div><div class="label">边缘 API 路由</div></div>
       <div class="stat-item"><div class="num">100<span style="font-size:1rem;color:var(--gold)">/100</span></div><div class="label">Lighthouse 性能</div></div>
     </div>
 
@@ -66,7 +66,7 @@ const archDiagram = `              <span class="dim">用户浏览器 / 移动端
 
     <h2><span class="num">03</span>技术栈全景</h2>
     <div class="card-grid">
-      <div class="card"><div class="icon">🚀</div><div class="name">前端框架</div><div class="desc">Astro 5 (SSG 静态生成)<br>ClientRouter 流体路由<br>Vue 3 响应式岛屿</div></div>
+      <div class="card"><div class="icon">🚀</div><div class="name">前端框架</div><div class="desc">Astro 5 (SSG 静态生成)<br>ClientRouter 流体路由<br>原生 TS 零水合交互</div></div>
       <div class="card"><div class="icon">🎨</div><div class="name">视觉与排版</div><div class="desc">OKLCH 色彩空间 · Design Tokens<br>思源宋体子集自托管<br>双主题无缝平滑切换</div></div>
       <div class="card"><div class="icon">✨</div><div class="name">交互动效</div><div class="desc">GSAP 3.12 + ScrollTrigger<br>物理弹性卡片堆叠<br>开屏印章动画 · 图像对比滑块</div></div>
       <div class="card"><div class="icon">⚡</div><div class="name">后端运行时</div><div class="desc">Pages Functions（Workers）<br>单入口路由 · 0 冷机维护<br>22 个 API · SSE 流式</div></div>
@@ -105,7 +105,7 @@ const archDiagram = `              <span class="dim">用户浏览器 / 移动端
     <table>
       <thead><tr><th>方法</th><th>路径</th><th>功能</th><th>认证机制</th></tr></thead>
       <tr><td>POST</td><td>/api/analytics/hit</td><td>前端无感访问数据上报</td><td>公开</td></tr>
-      <tr><td>GET</td><td>/api/analytics/summary</td><td>PV / UV / 热门页面分析统计</td><td>公开</td></tr>
+      <tr><td>GET</td><td>/api/analytics/summary</td><td>PV / UV / 热门页面分析统计</td><td>Cookie (HttpOnly)</td></tr>
       <tr><td>GET</td><td>/api/articles</td><td>博客文章发布列表检索</td><td>公开</td></tr>
       <tr><td>GET</td><td>{'/api/articles/{slug}'}</td><td>文章 Markdown 详情获取</td><td>公开</td></tr>
       <tr><td>POST</td><td>/api/contact</td><td>联系表单提交（带 IP 内存限流）</td><td>公开（限流）</td></tr>

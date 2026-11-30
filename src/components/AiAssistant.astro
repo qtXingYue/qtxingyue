@@ -546,6 +546,8 @@
     const quickPrompts = document.getElementById('aiQuickPrompts');
 
     if (!triggerBtn || !panel || !form || !input) return;
+    if (panel.dataset.aiInit) return;
+    panel.dataset.aiInit = '1';
 
     let isOpen = false;
     let isSending = false;
@@ -597,7 +599,7 @@
     // 安全转义 HTML，杜绝 XSS
     function escapeHtml(str) {
       const div = document.createElement('div');
-      div.textContent = str;
+      div.textContent = str == null ? '' : String(str);
       return div.innerHTML.replace(/\n/g, '<br>');
     }
 
@@ -678,12 +680,43 @@
       let contentEl = null;
       let full = '';
       let sources = [];
+      let rafId = 0;
 
       const ensureBubble = () => {
         if (bubble) return;
         loadingBubble.remove();
         bubble = appendMessage('assistant', '');
         contentEl = bubble.querySelector('.msg-content');
+      };
+
+      const flushRender = () => {
+        rafId = 0;
+        if (!contentEl) return;
+        contentEl.innerHTML = renderRich(full);
+        messages.scrollTop = messages.scrollHeight;
+      };
+
+      const scheduleRender = () => {
+        if (!rafId) rafId = requestAnimationFrame(flushRender);
+      };
+
+      const processChunk = (chunk) => {
+        if (!chunk) return;
+        for (const line of chunk.split(/\r?\n/)) {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith('data:')) continue;
+          const payload = trimmed.slice(5).trim();
+          if (!payload || payload === '[DONE]') continue;
+          let evt;
+          try { evt = JSON.parse(payload); } catch (_) { continue; }
+          if (evt.type === 'sources') {
+            sources = evt.sources || [];
+          } else if (evt.type === 'delta' && evt.text) {
+            ensureBubble();
+            full += evt.text;
+            scheduleRender();
+          }
+        }
       };
 
       try {
@@ -710,39 +743,25 @@
           if (done) break;
           buffer += decoder.decode(value, { stream: true });
 
-          let sep;
-          while ((sep = buffer.indexOf('\n\n')) >= 0) {
-            const chunk = buffer.slice(0, sep).trim();
-            buffer = buffer.slice(sep + 2);
-            if (!chunk.startsWith('data:')) continue;
-            const payload = chunk.slice(5).trim();
-            if (payload === '[DONE]') continue;
-
-            let evt;
-            try { evt = JSON.parse(payload); } catch (_) { continue; }
-
-            if (evt.type === 'sources') {
-              sources = evt.sources || [];
-            } else if (evt.type === 'delta' && evt.text) {
-              ensureBubble();
-              full += evt.text;
-              contentEl.innerHTML = renderRich(full);
-              messages.scrollTop = messages.scrollHeight;
-            }
-          }
+          const parts = buffer.split(/\r?\n\r?\n/);
+          buffer = parts.pop() || '';
+          for (const part of parts) processChunk(part.trim());
         }
+        if (buffer.trim()) processChunk(buffer.trim());
 
+        if (rafId) { cancelAnimationFrame(rafId); flushRender(); }
         ensureBubble();
         if (!full.trim()) {
           contentEl.innerHTML = '抱歉，暂时没有拿到回答，请稍后再试一次！';
         }
         appendSources(bubble, sources);
       } catch (err) {
+        if (rafId) cancelAnimationFrame(rafId);
         if (!bubble) loadingBubble.remove();
         if (err && err.name === 'AbortError') {
           if (!bubble) appendMessage('assistant', 'AI 助手响应超时了，请稍后再试一次！');
         } else {
-          // 流式不可用时退回一次性接口，保证任何环境都答得上
+          // 流式不可用时退回一次性接口，同样经 renderRich 转义渲染
           try {
             const res2 = await fetch('/api/chat/assistant', {
               method: 'POST',
@@ -750,10 +769,10 @@
               body: JSON.stringify({ prompt: text.trim().slice(0, 150) })
             });
             const data = await res2.json();
-            if (!bubble) loadingBubble.remove();
             if (res2.ok && data.ok) {
-              if (!bubble) appendMessage('assistant', data.reply, true);
-              else { full = data.reply; contentEl.innerHTML = renderRich(full); }
+              ensureBubble();
+              full = String(data.reply || '');
+              flushRender();
             } else if (!bubble) {
               appendMessage('assistant', data.detail || '抱歉，暂时未能连通 AI 助手，请稍后再试！');
             }
@@ -773,18 +792,23 @@
       e.preventDefault();
       sendMessage(input.value);
     };
+  }
 
-    // ESC 键关闭:用 onkeydown 赋值而非 addEventListener——
-    // setup 每次 SPA 导航都会重跑,addEventListener 会累积出越叠越多的监听器
-    window.onkeydown = (e) => {
-      if (e.key === 'Escape' && isOpen) {
-        closePanel();
+  // 全局 ESC 键只注册一次，动态查找当前页的面板
+  if (!document.documentElement.dataset.aiEscBound) {
+    document.documentElement.dataset.aiEscBound = '1';
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      const panel = document.getElementById('aiPanel');
+      const closeBtn = document.getElementById('aiCloseBtn');
+      if (panel && panel.classList.contains('active') && closeBtn) {
+        closeBtn.click();
       }
-    };
+    });
   }
 
   // 挂载到 astro:page-load 生命周期（Astro 5 ClientRouter）
   document.addEventListener('astro:page-load', setup);
-  setup();
+  if (document.readyState !== 'loading') setup();
 })();
 </script>

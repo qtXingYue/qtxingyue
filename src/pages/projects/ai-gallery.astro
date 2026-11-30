@@ -30,16 +30,16 @@ const slug = 'ai-gallery';
   </section>
 
   <div class="lightbox" id="lightbox">
-    <button class="lightbox-close" onclick="closeLightbox()">&times;</button>
+    <button class="lightbox-close" id="lightboxClose" type="button" aria-label="关闭大图">&times;</button>
     <img class="lightbox-img" id="lightboxImg" src="" alt="" loading="lazy" decoding="async">
     <div class="lightbox-info" id="lightboxInfo">
       <h3 id="lightboxTitle"></h3>
       <p class="prompt" id="lightboxPrompt"></p>
     </div>
     <div class="lightbox-nav">
-      <button class="lightbox-btn" onclick="lightboxPrev()">&#8249;</button>
+      <button class="lightbox-btn" id="lightboxPrevBtn" type="button" aria-label="上一张">&#8249;</button>
       <span class="lightbox-counter" id="lightboxCounter">1 / 1</span>
-      <button class="lightbox-btn" onclick="lightboxNext()">&#8250;</button>
+      <button class="lightbox-btn" id="lightboxNextBtn" type="button" aria-label="下一张">&#8250;</button>
     </div>
   </div>
 </ProjectLayout>
@@ -188,12 +188,21 @@ const slug = 'ai-gallery';
 }
 </style>
 
-<script is:inline>
+<script>
 // ============================================================
 // IMAGE DATA — add entries here
 // Format: { file, title, category, prompt, tags, date }
 // ============================================================
-const IMAGES = [
+interface GalleryImage {
+  file: string;
+  title: string;
+  category: string;
+  prompt: string;
+  tags?: string[];
+  date: string;
+}
+
+const IMAGES: GalleryImage[] = [
   {
     file: "/projects/ai-images/clipboard-2026-06-02T12-50-08-313Z-ab85d630.jpg",
     title: "思乐智美容仪 · 萌系广告",
@@ -236,144 +245,175 @@ const IMAGES = [
   }
 ];
 
-// ============================================================
-// RENDER
-// ============================================================
-let currentFilter = "all";
-let lightboxIdx = 0;
-let filteredImages = [];
-
-function getFilteredImages(filter) {
-  return filter === "all" ? IMAGES : IMAGES.filter(img => img.category === filter);
+function escapeHtml(str: string): string {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
-function renderGallery() {
+function initGallery() {
   const grid = document.getElementById("galleryGrid");
   const empty = document.getElementById("emptyState");
-  filteredImages = getFilteredImages(currentFilter);
+  const lightbox = document.getElementById("lightbox");
+  if (!grid || !empty || !lightbox) return;
+  if (grid.dataset.galleryInit) return;
+  grid.dataset.galleryInit = "1";
 
-  if (filteredImages.length === 0) {
-    grid.innerHTML = "";
-    empty.style.display = "block";
-    return;
+  let currentFilter = "all";
+  let lightboxIdx = 0;
+  let filteredImages: GalleryImage[] = [];
+
+  function getFilteredImages(filter: string) {
+    return filter === "all" ? IMAGES : IMAGES.filter(img => img.category === filter);
   }
 
-  empty.style.display = "none";
-  grid.innerHTML = filteredImages.map((img, i) => `
-    <div class="gallery-card" onclick="openLightbox(${i})">
-      <div class="gallery-card-img-wrap">
-        <img class="gallery-card-img" src="${img.file}" alt="${img.title}" loading="lazy" decoding="async"
-             onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
-        <div class="gallery-card-fallback" style="display:none">
-          <svg viewBox="0 0 60 60" width="48" height="48"><rect width="60" height="60" rx="12" fill="oklch(25% 0.05 280)"/><text x="30" y="40" text-anchor="middle" font-size="28">🖼</text></svg>
+  function categoryLabel(cat: string) {
+    const labels: Record<string, string> = { txt2img: "文生图", img2img: "图生图", other: "其他" };
+    return labels[cat] || cat;
+  }
+
+  function updateCounts() {
+    const allCount = IMAGES.length;
+    const counts: Record<string, number> = { txt2img: 0, img2img: 0, other: 0 };
+    IMAGES.forEach(img => {
+      if (counts[img.category] !== undefined) counts[img.category]++;
+    });
+
+    document.querySelectorAll(".filter-count").forEach(el => {
+      const filter = el.parentElement?.getAttribute("data-filter") || "";
+      if (filter === "all") el.textContent = String(allCount);
+      else el.textContent = String(counts[filter] || 0);
+    });
+  }
+
+  function renderGallery() {
+    filteredImages = getFilteredImages(currentFilter);
+
+    if (filteredImages.length === 0) {
+      grid!.innerHTML = "";
+      empty!.style.display = "block";
+      return;
+    }
+
+    empty!.style.display = "none";
+    grid!.innerHTML = filteredImages.map((img, i) => `
+      <div class="gallery-card" data-gallery-idx="${i}" role="button" tabindex="0">
+        <div class="gallery-card-img-wrap">
+          <img class="gallery-card-img" src="${escapeHtml(img.file)}" alt="${escapeHtml(img.title)}" loading="lazy" decoding="async"
+               onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+          <div class="gallery-card-fallback" style="display:none">
+            <svg viewBox="0 0 60 60" width="48" height="48"><rect width="60" height="60" rx="12" fill="oklch(25% 0.05 280)"/><text x="30" y="40" text-anchor="middle" font-size="28">🖼</text></svg>
+          </div>
+        </div>
+        <div class="gallery-card-body">
+          <h3 class="gallery-card-title">${escapeHtml(img.title)}</h3>
+          <p class="gallery-card-meta">${escapeHtml(img.date)} · ${escapeHtml(categoryLabel(img.category))}</p>
+          <p class="gallery-card-prompt">${escapeHtml(img.prompt)}</p>
+          ${img.tags ? `<div class="gallery-card-tags">${img.tags.map(t => `<span class="gallery-card-tag">${escapeHtml(t)}</span>`).join("")}</div>` : ""}
         </div>
       </div>
-      <div class="gallery-card-body">
-        <h3 class="gallery-card-title">${img.title}</h3>
-        <p class="gallery-card-meta">${img.date} · ${categoryLabel(img.category)}</p>
-        <p class="gallery-card-prompt">${img.prompt}</p>
-        ${img.tags ? `<div class="gallery-card-tags">${img.tags.map(t => `<span class="gallery-card-tag">${t}</span>`).join("")}</div>` : ""}
-      </div>
-    </div>
-  `).join("");
+    `).join("");
 
-  updateCounts();
-}
+    updateCounts();
+  }
 
-function categoryLabel(cat) {
-  const labels = { txt2img: "文生图", img2img: "图生图", other: "其他" };
-  return labels[cat] || cat;
-}
+  function setFilter(filter: string) {
+    currentFilter = filter;
+    document.querySelectorAll(".filter-btn, .filter-nav").forEach(btn => {
+      btn.classList.toggle("active", btn.getAttribute("data-filter") === filter);
+    });
+    renderGallery();
+  }
 
-function updateCounts() {
-  const allCount = IMAGES.length;
-  const counts = { txt2img: 0, img2img: 0, other: 0 };
-  IMAGES.forEach(img => {
-    if (counts[img.category] !== undefined) counts[img.category]++;
+  function updateLightbox() {
+    const img = filteredImages[lightboxIdx];
+    if (!img) return;
+    const lbImg = document.getElementById("lightboxImg") as HTMLImageElement | null;
+    const lbTitle = document.getElementById("lightboxTitle");
+    const lbPrompt = document.getElementById("lightboxPrompt");
+    const lbCounter = document.getElementById("lightboxCounter");
+    if (lbImg) { lbImg.src = img.file; lbImg.alt = img.title; }
+    if (lbTitle) lbTitle.textContent = img.title;
+    if (lbPrompt) lbPrompt.textContent = img.prompt;
+    if (lbCounter) lbCounter.textContent = `${lightboxIdx + 1} / ${filteredImages.length}`;
+  }
+
+  function openLightbox(idx: number) {
+    lightboxIdx = idx;
+    updateLightbox();
+    lightbox!.classList.add("open");
+    document.body.style.overflow = "hidden";
+  }
+
+  function closeLightbox() {
+    lightbox!.classList.remove("open");
+    document.body.style.overflow = "";
+  }
+
+  function lightboxPrev() {
+    if (!filteredImages.length) return;
+    lightboxIdx = (lightboxIdx - 1 + filteredImages.length) % filteredImages.length;
+    updateLightbox();
+  }
+
+  function lightboxNext() {
+    if (!filteredImages.length) return;
+    lightboxIdx = (lightboxIdx + 1) % filteredImages.length;
+    updateLightbox();
+  }
+
+  grid.addEventListener("click", (e) => {
+    const card = (e.target as Element | null)?.closest(".gallery-card");
+    if (!card) return;
+    const idx = Number(card.getAttribute("data-gallery-idx"));
+    if (!Number.isNaN(idx)) openLightbox(idx);
   });
 
-  document.querySelectorAll(".filter-count").forEach(el => {
-    const filter = el.parentElement.dataset.filter;
-    if (filter === "all") el.textContent = allCount;
-    else el.textContent = counts[filter] || 0;
+  grid.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const card = (e.target as Element | null)?.closest(".gallery-card");
+    if (!card) return;
+    e.preventDefault();
+    const idx = Number(card.getAttribute("data-gallery-idx"));
+    if (!Number.isNaN(idx)) openLightbox(idx);
   });
-}
 
-// ============================================================
-// FILTER LOGIC
-// ============================================================
-function setFilter(filter) {
-  currentFilter = filter;
-  document.querySelectorAll(".filter-btn, .filter-nav").forEach(btn => {
-    btn.classList.toggle("active", btn.dataset.filter === filter);
+  document.querySelectorAll(".filter-btn").forEach(btn => {
+    btn.addEventListener("click", () => setFilter(btn.getAttribute("data-filter") || "all"));
   });
+
+  document.querySelectorAll(".filter-nav").forEach(link => {
+    link.addEventListener("click", e => {
+      e.preventDefault();
+      setFilter(link.getAttribute("data-filter") || "all");
+      document.getElementById("filterBar")?.scrollIntoView({ behavior: "smooth" });
+    });
+  });
+
+  document.getElementById("lightboxClose")?.addEventListener("click", closeLightbox);
+  document.getElementById("lightboxPrevBtn")?.addEventListener("click", lightboxPrev);
+  document.getElementById("lightboxNextBtn")?.addEventListener("click", lightboxNext);
+  lightbox.addEventListener("click", (e) => {
+    if (e.target === lightbox) closeLightbox();
+  });
+
+  if (!document.documentElement.dataset.galleryKeyBound) {
+    document.documentElement.dataset.galleryKeyBound = "1";
+    document.addEventListener("keydown", (e) => {
+      const lb = document.getElementById("lightbox");
+      if (!lb || !lb.classList.contains("open")) return;
+      if (e.key === "Escape") { lb.classList.remove("open"); document.body.style.overflow = ""; }
+      if (e.key === "ArrowLeft") document.getElementById("lightboxPrevBtn")?.click();
+      if (e.key === "ArrowRight") document.getElementById("lightboxNextBtn")?.click();
+    });
+  }
+
   renderGallery();
 }
 
-// Filter button clicks
-document.querySelectorAll(".filter-btn").forEach(btn => {
-  btn.addEventListener("click", () => setFilter(btn.dataset.filter));
-});
-
-// Filter nav clicks
-document.querySelectorAll(".filter-nav").forEach(link => {
-  link.addEventListener("click", e => {
-    e.preventDefault();
-    setFilter(link.dataset.filter);
-    document.getElementById("filterBar").scrollIntoView({ behavior: "smooth" });
-  });
-});
-
-// ============================================================
-// LIGHTBOX
-// ============================================================
-function openLightbox(idx) {
-  lightboxIdx = idx;
-  updateLightbox();
-  document.getElementById("lightbox").classList.add("open");
-  document.body.style.overflow = "hidden";
-}
-
-function updateLightbox() {
-  const img = filteredImages[lightboxIdx];
-  if (!img) return;
-  document.getElementById("lightboxImg").src = img.file;
-  document.getElementById("lightboxTitle").textContent = img.title;
-  document.getElementById("lightboxPrompt").textContent = img.prompt;
-  document.getElementById("lightboxCounter").textContent = `${lightboxIdx + 1} / ${filteredImages.length}`;
-}
-
-function closeLightbox() {
-  document.getElementById("lightbox").classList.remove("open");
-  document.body.style.overflow = "";
-}
-
-function lightboxPrev() {
-  lightboxIdx = (lightboxIdx - 1 + filteredImages.length) % filteredImages.length;
-  updateLightbox();
-}
-
-function lightboxNext() {
-  lightboxIdx = (lightboxIdx + 1) % filteredImages.length;
-  updateLightbox();
-}
-
-// Lightbox overlay click
-document.getElementById("lightbox").addEventListener("click", function(e) {
-  if (e.target === this) closeLightbox();
-});
-
-// Keyboard navigation
-document.addEventListener("keydown", function(e) {
-  const lb = document.getElementById("lightbox");
-  if (!lb.classList.contains("open")) return;
-  if (e.key === "Escape") closeLightbox();
-  if (e.key === "ArrowLeft") lightboxPrev();
-  if (e.key === "ArrowRight") lightboxNext();
-});
-
-// ============================================================
-// INIT
-// ============================================================
-renderGallery();
+document.addEventListener("astro:page-load", initGallery);
+if (document.readyState !== "loading") initGallery();
 </script>

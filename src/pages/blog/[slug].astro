@@ -26,28 +26,50 @@ function sanitize(html: string): string {
     .replace(/<iframe[\s\S]*?<\/iframe>/gi, '')
     .replace(/<object[\s\S]*?<\/object>/gi, '')
     .replace(/<embed[\s\S]*?>/gi, '')
-    .replace(/\s+on\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/(href|src)\s*=\s*("javascript:[^"]*"|'javascript:[^']*'|javascript:[^\s>]+)/gi, '');
+    .replace(/\s+(on\w+|srcdoc|formaction)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/(href|src)\s*=\s*("(?:\s*(?:javascript|vbscript):|data:text\/html)[^"]*"|'(?:\s*(?:javascript|vbscript):|data:text\/html)[^']*'|(?:javascript|vbscript):[^\s>]+)/gi, '');
 }
 
 export async function getStaticPaths() {
   // 拉取逻辑必须内联在 getStaticPaths 里：Astro 编译时只提升该函数，
   // 顶层其它函数不会被带到模块作用域。
   let articles: Article[] = [];
+  const fallbackList = fallbackArticles as Article[];
   try {
     const resp = await fetch('https://qtxingyue.me/api/articles', {
       signal: AbortSignal.timeout(8000),
     });
     if (resp.ok) {
       const data = await resp.json();
-      if (Array.isArray(data) && data.length) articles = data;
+      if (Array.isArray(data) && data.length) {
+        // /api/articles 列表接口只返回摘要，构建预渲染时逐篇补齐正文 content
+        articles = await Promise.all(
+          data.map(async (item: Article) => {
+            if (item.content) return item;
+            try {
+              const detailResp = await fetch(
+                `https://qtxingyue.me/api/articles/${encodeURIComponent(item.slug)}`,
+                { signal: AbortSignal.timeout(8000) },
+              );
+              if (detailResp.ok) {
+                const detail = await detailResp.json();
+                if (detail && detail.content) return detail as Article;
+              }
+            } catch {
+              /* 单篇拉取失败时用本地快照补全 */
+            }
+            const fb = fallbackList.find((f) => f.slug === item.slug);
+            return fb ? { ...item, content: fb.content } : item;
+          }),
+        );
+      }
     }
   } catch {
     articles = [];
   }
   // 线上 API 偶发超时/不可达时，用仓库内快照兜底，
   // 避免文章静态页与 sitemap 条目静默丢失
-  if (!articles.length) articles = fallbackArticles as Article[];
+  if (!articles.length) articles = fallbackList;
   return articles.map((a) => ({
     params: { slug: a.slug },
     props: { article: a },
