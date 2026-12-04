@@ -165,18 +165,26 @@ beforeEach(() => {
 });
 
 describe('Cloudflare Pages Functions API', () => {
-  it('拦截配置文件曝光，并将 .html 请求以 200 透传给静态资产', async () => {
+  it('拦截配置文件曝光，并将 .html 请求以 200 透传给静态资产且附加安全头', async () => {
     const tomlRes = await call('/wrangler.toml');
     assert.equal(tomlRes.status, 404);
+
+    const headersFileRes = await call('/_headers');
+    assert.equal(headersFileRes.status, 404);
 
     const htmlRes = await call('/lab.html');
     assert.equal(htmlRes.status, 200);
     assert.equal(await htmlRes.text(), 'LAB_OK');
+    assert.equal(htmlRes.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(htmlRes.headers.get('x-frame-options'), 'SAMEORIGIN');
+    assert.equal(htmlRes.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+    assert.match(htmlRes.headers.get('strict-transport-security') || '', /max-age=31536000/);
   });
 
-  it('未登录访问后台与统计接口应返回 401，登录与登出 Cookie 正确生效', async () => {
+  it('未登录访问后台与统计接口应返回 401，登录与登出 Cookie 及 no-store 头正确生效', async () => {
     const unauth = await call('/api/analytics/summary');
     assert.equal(unauth.status, 401);
+    assert.equal(unauth.headers.get('cache-control'), 'no-store');
 
     const wrong = await call('/api/admin/login', { method: 'POST', body: { password: 'bad' } });
     assert.equal(wrong.status, 401);
@@ -184,6 +192,7 @@ describe('Cloudflare Pages Functions API', () => {
     const cookie = await loginCookie();
     const sessionRes = await call('/api/admin/session', { headers: { cookie } });
     assert.equal(sessionRes.status, 200);
+    assert.equal(sessionRes.headers.get('cache-control'), 'no-store');
 
     const logoutRes = await call('/api/admin/logout', { method: 'POST' });
     assert.equal(logoutRes.status, 200);
@@ -262,12 +271,18 @@ describe('Cloudflare Pages Functions API', () => {
     assert.equal(delRes.status, 200);
   });
 
-  it('联系表单拒绝空字段，有效留言入库并可被管理员读取与删除', async () => {
+  it('联系表单拒绝空字段与非法邮箱，有效留言入库并可被管理员读取与删除', async () => {
     const emptyRes = await call('/api/contact', {
       method: 'POST',
       body: { name: '  ', email: 'a@b.com', message: 'hi' },
     });
     assert.equal(emptyRes.status, 400);
+
+    const badEmailRes = await call('/api/contact', {
+      method: 'POST',
+      body: { name: '访客', email: 'not-an-email', message: 'hi' },
+    });
+    assert.equal(badEmailRes.status, 400);
 
     const okRes = await call('/api/contact', {
       method: 'POST',
@@ -299,6 +314,7 @@ describe('Cloudflare Pages Functions API', () => {
     const rangeRes = await call(url, { headers: { range: 'bytes=2-5' } });
     assert.equal(rangeRes.status, 206);
     assert.equal(rangeRes.headers.get('content-range'), 'bytes 2-5/10');
+    assert.match(rangeRes.headers.get('cache-control') || '', /max-age=86400/);
     assert.equal(await rangeRes.text(), '2345');
   });
 

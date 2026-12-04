@@ -569,6 +569,11 @@ function initScrollAnchors() {
       }
     };
   });
+
+  const btt = document.getElementById('backToTop');
+  if (btt) {
+    btt.onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 }
 
 // ═══ MOBILE PROJECT TABS ═══

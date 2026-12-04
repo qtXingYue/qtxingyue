@@ -7,11 +7,13 @@ interface Props {
   title?: string;
   description?: string;
   canonical?: string;
+  noindex?: boolean;
 }
 const {
   title = 'QT新月 — 个人作品集 | 钟文清',
   description = '钟文清的个人作品集 — 广州新华学院计算机科学与技术（创新卓越班）在读。涵盖深度学习、计算机视觉、数据工程、RPA 自动化、全栈开发等 15 个项目。',
   canonical = 'https://qtxingyue.me/',
+  noindex = false,
 } = Astro.props;
 ---
 <!DOCTYPE html>
@@ -22,10 +24,11 @@ const {
 <title>{title}</title>
 <ClientRouter />
 <meta name="description" content={description}>
-<meta property="og:title" content="QT新月 — 钟文清的个人作品集">
-<meta property="og:description" content="AI/数据工程/RPA 自动化/全栈开发 · 15 个实战项目 · 蓝桥杯省二等奖 · JLPT N2">
+{noindex && <meta name="robots" content="noindex, nofollow">}
+<meta property="og:title" content={title}>
+<meta property="og:description" content={description}>
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://qtxingyue.me/">
+<meta property="og:url" content={canonical}>
 <meta property="og:site_name" content="QT新月">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://qtxingyue.me/og-image.png">

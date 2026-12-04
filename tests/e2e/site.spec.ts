@@ -146,9 +146,74 @@ test('AI 画廊点击卡片可打开大图灯箱并支持键盘切换', async ({
   await firstCard.click();
 
   await expect(page.locator('#lightbox')).toHaveClass(/open/);
+  await expect(page.locator('#imageLightbox')).not.toHaveClass(/active/);
   await expect(page.locator('#lightboxCounter')).toContainText('1 /');
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('#lightboxCounter')).toContainText('2 /');
   await page.keyboard.press('Escape');
   await expect(page.locator('#lightbox')).not.toHaveClass(/open/);
+});
+
+test('项目报告页具备完整 SEO、访问打点及无冲突的 ImageCompare 键盘滑块', async ({ page }) => {
+  let hitReported = false;
+  await page.route('**/api/analytics/hit', async (route) => {
+    hitReported = true;
+    await route.fulfill({ json: { ok: true } });
+  });
+
+  await page.goto('/projects/cartoon-gan-report.html');
+  await expect(page.locator('main#main')).toHaveCount(1);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    'https://qtxingyue.me/projects/cartoon-gan-report.html',
+  );
+  const ldJson = await page.locator('script[type="application/ld+json"]').textContent();
+  expect(ldJson).toContain('CreativeWork');
+  expect(hitReported).toBe(true);
+
+  const slider = page.locator('.img-compare').first();
+  await expect(slider).toHaveAttribute('role', 'slider');
+  await expect(slider).toHaveAttribute('aria-valuenow', '50');
+  await slider.click();
+  // 点击对比滑块绝不误触项目布局的全屏灯箱
+  await expect(page.locator('#imageLightbox')).not.toHaveClass(/active/);
+
+  await slider.focus();
+  await page.keyboard.press('Home');
+  await expect(slider).toHaveAttribute('aria-valuenow', '0');
+  await page.keyboard.press('ArrowRight');
+  await expect(slider).toHaveAttribute('aria-valuenow', '5');
+});
+
+test('教程页仅单个 main 地标、导航激活态与动态 OpenGraph 正确', async ({ page }) => {
+  await page.goto('/tutorials.html');
+  await expect(page.locator('main')).toHaveCount(1);
+  await expect(page.locator('.nav-links a[href="/tutorials.html"]')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', 'https://qtxingyue.me/tutorials.html');
+});
+
+test('背景模式切换后刷新持久保持，且 ClickFx Canvas 在 SPA 换页后持续挂载', async ({ page }) => {
+  await page.goto('/');
+  const bgBtn = page.locator('#bgToggle');
+  await expect(bgBtn).toBeVisible();
+
+  const initialMode = await bgBtn.getAttribute('data-bg-mode');
+  await bgBtn.click();
+  const nextMode = await bgBtn.getAttribute('data-bg-mode');
+  expect(nextMode).not.toBe(initialMode);
+
+  await page.reload();
+  await expect(page.locator('#bgToggle')).toHaveAttribute('data-bg-mode', nextMode!);
+
+  // ClientRouter 换页后 ClickFx Canvas 依然存在
+  await page.locator('.nav-links a[href="/lab.html"]').click();
+  await expect(page).toHaveURL(/\/lab\.html/);
+  await expect(page.locator('canvas.fx-canvas')).toHaveCount(1);
+});
+
+test('404 页面具备 noindex 标记与导航壳层', async ({ page }) => {
+  await page.goto('/404.html');
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+  await expect(page.locator('#siteHeader')).toBeVisible();
+  await expect(page.locator('.not-found-actions a[href="/"]')).toBeVisible();
 });

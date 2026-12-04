@@ -5,6 +5,30 @@ import { KB_DATA} from "./_lib/kb-data.js";
 
 const COOKIE_MAX_AGE = 86400;
 
+// ---------- 统一安全响应头（补齐 Pages Functions 动态路由头） ----------
+const SECURITY_HEADERS = {
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "SAMEORIGIN",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+};
+
+function withSecurityHeaders(response, pathname) {
+  const headers = new Headers(response.headers);
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
+    if (!headers.has(k)) headers.set(k, v);
+  }
+  if (pathname.startsWith("/api/admin/") || pathname === "/api/analytics/summary") {
+    headers.set("Cache-Control", "no-store");
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 // ---------- 基础工具 ----------
 function json(data, status = 200, headers = {}) {
 return new Response(JSON.stringify(data), {
@@ -430,6 +454,7 @@ async function serveUpload(request, env, name) {
   obj.writeHttpMetadata(headers);
   headers.set("ETag", obj.httpEtag);
   headers.set("Accept-Ranges", "bytes");
+  headers.set("Cache-Control", "public, max-age=86400");
   if (!headers.get("Content-Type")) {
     const ext = name.includes(".") ? name.slice(name.lastIndexOf(".") + 1).toLowerCase() : "";
     headers.set("Content-Type", EXT_MIME[ext] || "application/octet-stream");
@@ -456,6 +481,9 @@ async function submitContact(request, env) {
     const message = String(data.message || "").trim().slice(0, 2000);
     if (!name || !email || !message) {
       return err(400, "请填写完整的姓名、邮箱和留言内容");
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return err(400, "请输入有效的邮箱地址");
     }
     await env.DB.prepare("INSERT INTO contacts (name, email, message) VALUES (?,?,?)")
       .bind(name, email, message)
@@ -666,72 +694,80 @@ async function adminReplyContact(_request, env, contactId) {
 }
 
 // ---------- 路由 ----------
-export async function onRequest(context) {
+async function dispatch(context) {
   const { request, env } = context;
   const url = new URL(request.url);
   const p = url.pathname;
   const m = request.method;
 
+  // 公开接口
+  if (p === "/api/analytics/hit" && m === "POST") return await analyticsHit(request, env);
+  if (p === "/api/articles" && m === "GET") return await listArticles(env);
+  if (p.startsWith("/api/articles/") && m === "GET")
+    return await getArticle(env, decodeURIComponent(p.slice("/api/articles/".length)));
+  if (p === "/api/chat/assistant" && m === "POST") return await chatAssistant(request, env);
+  if (p === "/api/chat/assistant/stream" && m === "POST") return await chatAssistantStream(request, env);
+  if (p === "/api/contact" && m === "POST") return await submitContact(request, env);
+  if (p.startsWith("/uploads/") && m === "GET")
+    return await serveUpload(request, env, decodeURIComponent(p.slice("/uploads/".length)));
+
+  // 后台登录/登出（不需要已有会话）
+  if (p === "/api/admin/login" && m === "POST") return await adminLogin(request, env);
+  if (p === "/api/admin/logout" && m === "POST") return adminLogout();
+
+  // 后台接口（统一鉴权）
+  if (p.startsWith("/api/admin/") || p === "/api/analytics/summary") {
+    if (!(await checkAuth(request, env))) return err(401, "Unauthorized");
+    if (p === "/api/analytics/summary" && m === "GET") return await analyticsSummary(env);
+    if (p === "/api/admin/session" && m === "GET") return json({ ok: true, expires_in: COOKIE_MAX_AGE });
+    if (p === "/api/admin/articles" && m === "GET") return await adminArticles(env);
+    if (p === "/api/admin/articles" && m === "POST") return await createArticle(request, env);
+    const artMatch = p.match(/^\/api\/admin\/articles\/(\d+)$/);
+    if (artMatch && m === "PUT") return await updateArticle(request, env, Number(artMatch[1]));
+    if (artMatch && m === "DELETE") return await deleteArticle(env, Number(artMatch[1]));
+    if (p === "/api/admin/upload" && m === "POST") return await adminUpload(request, env);
+    if (p === "/api/admin/files" && m === "GET") return await adminFiles(env);
+    const fileMatch = p.match(/^\/api\/admin\/files\/(\d+)$/);
+    if (fileMatch && m === "DELETE") return await adminDeleteFile(env, Number(fileMatch[1]));
+    if (p === "/api/admin/hermes" && m === "POST") return await adminAssistant(request, env);
+    if (p === "/api/admin/hermes-replies" && m === "GET") return await adminAssistantReplies(env);
+    const repMatch = p.match(/^\/api\/admin\/hermes-replies\/(\d+)$/);
+    if (repMatch && m === "DELETE") return await adminDeleteReply(env, Number(repMatch[1]));
+    const rcMatch = p.match(/^\/api\/admin\/hermes\/reply-contact\/(\d+)$/);
+    if (rcMatch && m === "POST") return await adminReplyContact(request, env, Number(rcMatch[1]));
+    if (p === "/api/admin/contacts" && m === "GET") return await adminContacts(env);
+    const conMatch = p.match(/^\/api\/admin\/contacts\/(\d+)$/);
+    if (conMatch && m === "DELETE") return await adminDeleteContact(env, Number(conMatch[1]));
+    return err(404, "Not Found");
+  }
+
+  if (p.startsWith("/api/")) return err(404, "Not Found");
+  // 配置文件不对外暴露（wrangler.toml 会被 Pages 当静态文件吐出来）
+  if (p === "/wrangler.toml" || p === "/.wranglerignore" || p === "/_headers") {
+    return new Response("Not Found", { status: 404 });
+  }
+  // Pages 默认把 /x.html 308 跳到 /x；拦截下来直接以 200 返回对应页面内容，保持 .html 地址不变
+  if ((m === "GET" || m === "HEAD") && p.endsWith(".html")) {
+    const clean = p.slice(0, -".html".length) || "/";
+    const assetUrl = new URL(clean, url);
+    assetUrl.search = url.search;
+    try {
+      const resp = await env.ASSETS.fetch(new Request(assetUrl, { method: "GET" }));
+      if (resp.status === 200) {
+        return new Response(m === "HEAD" ? null : resp.body, { status: 200, headers: resp.headers });
+      }
+    } catch {}
+  }
+  // 其余路径（静态页、/admin 等）交给 Pages 静态资源
+  return context.next();
+}
+
+export async function onRequest(context) {
+  const pathname = new URL(context.request.url).pathname;
   try {
-    // 公开接口
-    if (p === "/api/analytics/hit" && m === "POST") return await analyticsHit(request, env);
-    if (p === "/api/articles" && m === "GET") return await listArticles(env);
-    if (p.startsWith("/api/articles/") && m === "GET")
-      return await getArticle(env, decodeURIComponent(p.slice("/api/articles/".length)));
-    if (p === "/api/chat/assistant" && m === "POST") return await chatAssistant(request, env);
-    if (p === "/api/chat/assistant/stream" && m === "POST") return await chatAssistantStream(request, env);
-    if (p === "/api/contact" && m === "POST") return await submitContact(request, env);
-    if (p.startsWith("/uploads/") && m === "GET")
-      return await serveUpload(request, env, decodeURIComponent(p.slice("/uploads/".length)));
-
-    // 后台登录/登出（不需要已有会话）
-    if (p === "/api/admin/login" && m === "POST") return await adminLogin(request, env);
-    if (p === "/api/admin/logout" && m === "POST") return adminLogout();
-
-    // 后台接口（统一鉴权）
-    if (p.startsWith("/api/admin/") || p === "/api/analytics/summary") {
-      if (!(await checkAuth(request, env))) return err(401, "Unauthorized");
-      if (p === "/api/analytics/summary" && m === "GET") return await analyticsSummary(env);
-      if (p === "/api/admin/session" && m === "GET") return json({ ok: true, expires_in: COOKIE_MAX_AGE });
-      if (p === "/api/admin/articles" && m === "GET") return await adminArticles(env);
-      if (p === "/api/admin/articles" && m === "POST") return await createArticle(request, env);
-      const artMatch = p.match(/^\/api\/admin\/articles\/(\d+)$/);
-      if (artMatch && m === "PUT") return await updateArticle(request, env, Number(artMatch[1]));
-      if (artMatch && m === "DELETE") return await deleteArticle(env, Number(artMatch[1]));
-      if (p === "/api/admin/upload" && m === "POST") return await adminUpload(request, env);
-      if (p === "/api/admin/files" && m === "GET") return await adminFiles(env);
-      const fileMatch = p.match(/^\/api\/admin\/files\/(\d+)$/);
-      if (fileMatch && m === "DELETE") return await adminDeleteFile(env, Number(fileMatch[1]));
-      if (p === "/api/admin/hermes" && m === "POST") return await adminAssistant(request, env);
-      if (p === "/api/admin/hermes-replies" && m === "GET") return await adminAssistantReplies(env);
-      const repMatch = p.match(/^\/api\/admin\/hermes-replies\/(\d+)$/);
-      if (repMatch && m === "DELETE") return await adminDeleteReply(env, Number(repMatch[1]));
-      const rcMatch = p.match(/^\/api\/admin\/hermes\/reply-contact\/(\d+)$/);
-      if (rcMatch && m === "POST") return await adminReplyContact(request, env, Number(rcMatch[1]));
-      if (p === "/api/admin/contacts" && m === "GET") return await adminContacts(env);
-      const conMatch = p.match(/^\/api\/admin\/contacts\/(\d+)$/);
-      if (conMatch && m === "DELETE") return await adminDeleteContact(env, Number(conMatch[1]));
-      return err(404, "Not Found");
-    }
-
-    if (p.startsWith("/api/")) return err(404, "Not Found");
-    // 配置文件不对外暴露（wrangler.toml 会被 Pages 当静态文件吐出来）
-    if (p === "/wrangler.toml" || p === "/.wranglerignore") return new Response("Not Found", { status: 404 });
-    // Pages 默认把 /x.html 308 跳到 /x；拦截下来直接以 200 返回对应页面内容，保持 .html 地址不变
-    if ((m === "GET" || m === "HEAD") && p.endsWith(".html")) {
-      const clean = p.slice(0, -".html".length) || "/";
-      const assetUrl = new URL(clean, url);
-      assetUrl.search = url.search;
-      try {
-        const resp = await env.ASSETS.fetch(new Request(assetUrl, { method: "GET" }));
-        if (resp.status === 200) {
-          return new Response(m === "HEAD" ? null : resp.body, { status: 200, headers: resp.headers });
-        }
-      } catch {}
-    }
-    // 其余路径（静态页、/admin 等）交给 Pages 静态资源
-    return context.next();
+    const resp = await dispatch(context);
+    return withSecurityHeaders(resp, pathname);
   } catch (e) {
-    return err(500, `Internal Error: ${e.message || e}`);
+    return withSecurityHeaders(err(500, `Internal Error: ${e.message || e}`), pathname);
   }
 }

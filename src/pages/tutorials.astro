@@ -4,6 +4,7 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import BackToTop from '../components/BackToTop.astro';
 import VideoBg from '../components/VideoBg.astro';
+import ClickFx from '../components/ClickFx.astro';
 
 // 教程元数据:accent 用于卡片描边/图标底色,与各教程内部主题色呼应
 // wide: true 让卡片跨两列,补齐奇数卡片的网格
@@ -61,36 +62,37 @@ const tutorials = [
   description="QT新月的零基础复习教程:C++ 入门、数据结构考研 408、Spring 全家桶、英语语法。图解 + 可运行代码 + 章节练习,免费在线阅读。"
   canonical="https://qtxingyue.me/tutorials.html"
 >
+  <div class="scroll-progress" id="scrollProgress"></div>
+  <div class="noise-overlay" aria-hidden="true"></div>
   <VideoBg />
   <Header />
-  <main id="main">
-    <section class="section tutorials-hero">
-      <div class="container">
-        <p class="section-label reveal">TUTORIALS</p>
-        <h1 class="section-title reveal">复习教程</h1>
-        <div class="section-divider reveal"></div>
-        <p class="tutorials-intro reveal">
-          写给自己的复习笔记——图解、可运行代码、章末练习,边学边整理成册,顺手放在线上随时翻看。
-        </p>
-        <div class="tutorial-grid">
-          {tutorials.map(t => (
-            <a class={`tutorial-card reveal${t.wide ? ' tutorial-card--wide' : ''}`} href={t.href} style={`--tut-accent:${t.accent}`}>
-              <span class="tutorial-icon" aria-hidden="true">{t.icon}</span>
-              <h2 class="tutorial-title">{t.title}</h2>
-              <p class="tutorial-desc">{t.desc}</p>
-              <p class="tutorial-chapters">{t.chapters}</p>
-              <div class="tutorial-tags">
-                {t.tags.map(tag => <span class="skill-tag">{tag}</span>)}
-              </div>
-              <span class="tutorial-cta">开始阅读 →</span>
-            </a>
-          ))}
-        </div>
+  <section class="section tutorials-hero">
+    <div class="container">
+      <p class="section-label reveal">TUTORIALS</p>
+      <h1 class="section-title reveal">复习教程</h1>
+      <div class="section-divider reveal"></div>
+      <p class="tutorials-intro reveal">
+        写给自己的复习笔记——图解、可运行代码、章末练习,边学边整理成册,顺手放在线上随时翻看。
+      </p>
+      <div class="tutorial-grid">
+        {tutorials.map(t => (
+          <a class={`tutorial-card reveal${t.wide ? ' tutorial-card--wide' : ''}`} href={t.href} style={`--tut-accent:${t.accent}`}>
+            <span class="tutorial-icon" aria-hidden="true">{t.icon}</span>
+            <h2 class="tutorial-title">{t.title}</h2>
+            <p class="tutorial-desc">{t.desc}</p>
+            <p class="tutorial-chapters">{t.chapters}</p>
+            <div class="tutorial-tags">
+              {t.tags.map(tag => <span class="skill-tag">{tag}</span>)}
+            </div>
+            <span class="tutorial-cta">开始阅读 →</span>
+          </a>
+        ))}
       </div>
-    </section>
-  </main>
+    </div>
+  </section>
   <Footer />
   <BackToTop />
+  <ClickFx />
 </Base>
 
 <style>

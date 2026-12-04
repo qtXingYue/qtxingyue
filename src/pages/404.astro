@@ -1,15 +1,65 @@
 ---
 import Base from '../layouts/Base.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import VideoBg from '../components/VideoBg.astro';
+import ClickFx from '../components/ClickFx.astro';
 ---
-<Base title="页面未找到 — QT新月">
+<Base
+  title="404 · 页面未找到 — QT新月"
+  description="抱歉，你访问的页面不存在或已被移除。"
+  canonical="https://qtxingyue.me/404.html"
+  noindex={true}
+>
+  <div class="noise-overlay" aria-hidden="true"></div>
+  <VideoBg />
+  <Header />
   <section class="section not-found">
-    <div class="container" style="text-align:center;padding-block:var(--space-4xl)">
-      <p class="section-label reveal" style="text-align:center">404</p>
-      <h1 class="section-title reveal" style="text-align:center;margin-bottom:var(--space-lg)">页面未找到</h1>
-      <p class="reveal" style="color:var(--text-secondary);margin-bottom:var(--space-2xl);max-width:480px;margin-inline:auto">
-        抱歉，你访问的页面不存在或已被移除。
+    <div class="container not-found-inner">
+      <p class="section-label reveal">ERROR 404</p>
+      <h1 class="section-title reveal">页面未找到</h1>
+      <p class="not-found-desc reveal">
+        抱歉，你访问的链接不存在或已经迁移。可以从下面快速回到主要板块：
       </p>
-      <a href="/" class="btn btn-primary">返回首页 →</a>
+      <div class="not-found-actions reveal">
+        <a href="/" class="btn btn-primary">返回首页 →</a>
+        <a href="/#projects" class="btn btn-ghost">浏览项目</a>
+        <a href="/tutorials.html" class="btn btn-ghost">复习教程</a>
+        <a href="/blog.html" class="btn btn-ghost">博客文章</a>
+        <a href="/lab.html" class="btn btn-ghost">实验室</a>
+      </div>
     </div>
   </section>
+  <Footer />
+  <ClickFx />
 </Base>
+
+<style>
+  .not-found {
+    min-height: calc(100vh - 180px);
+    display: flex;
+    align-items: center;
+    padding-top: calc(var(--header-h) + var(--space-3xl));
+  }
+  .not-found-inner {
+    text-align: center;
+    max-width: 640px;
+    margin-inline: auto;
+  }
+  .not-found-inner .section-label,
+  .not-found-inner .section-title {
+    text-align: center;
+  }
+  .not-found-desc {
+    color: var(--text-secondary);
+    margin: var(--space-lg) auto var(--space-2xl);
+    max-width: 460px;
+    line-height: 1.85;
+  }
+  .not-found-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+  }
+</style>

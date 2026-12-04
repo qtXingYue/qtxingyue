@@ -128,8 +128,8 @@ const archDiagram = `              <span class="dim">用户浏览器 / 移动端
       <div class="card"><div class="icon">🔐</div><div class="name">安全鉴权</div><div class="desc">Cookie Token · SHA-256 加盐哈希<br>HttpOnly · SameSite · Secure<br>密钥从环境变量注入，不落盘</div></div>
       <div class="card"><div class="icon">🧼</div><div class="name">XSS 纵深防御</div><div class="desc">后台所有动态值强制 esc() 转义<br>匿名写入接口限长与类型校验<br>XSS 回归测试用例守护</div></div>
       <div class="card"><div class="icon">📁</div><div class="name">文件保护</div><div class="desc">MIME 类型严格白名单<br>UUID 重命名 · 隔离存储<br>200MB 体积上限</div></div>
-      <div class="card"><div class="icon">🔑</div><div class="name">边界防护</div><div class="desc">无源站 IP 可扫描 · WAF · DDoS<br>Cookie 时序安全比较<br>wrangler.toml 等配置对外 404</div></div>
-      <div class="card"><div class="icon">🔍</div><div class="name">结构化 SEO</div><div class="desc">Schema.org Person / CreativeWork<br>OpenGraph · Twitter Cards · Sitemap</div></div>
+      <div class="card"><div class="icon">🔑</div><div class="name">边界防护</div><div class="desc">边缘 _headers + 函数全链路安全头<br>HSTS · nosniff · SAMEORIGIN<br>配置文件对外 404 · 时序安全比对</div></div>
+      <div class="card"><div class="icon">🔍</div><div class="name">结构化 SEO</div><div class="desc">Schema.org Person / CreativeWork<br>全站动态 OpenGraph · Canonical · Sitemap</div></div>
       <div class="card"><div class="icon">♿</div><div class="name">无障碍标准</div><div class="desc">语义化 HTML5 标签体系<br>全站 WCAG AAA 级对比度适配</div></div>
       <div class="card"><div class="icon">⚡</div><div class="name">极限性能</div><div class="desc">静态预编译 · 图片 WebP / 异步解码<br>自托管字体子集 · 边缘缓存 HIT</div></div>
     </div>

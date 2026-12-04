@@ -1,116 +1,173 @@
 ---
 // 点击转场动效：按钮 → 能量波纹；导航/卡片 → 紫色墨水爆散
 // Canvas 覆盖层 mix-blend-mode: screen（亮主题 multiply），减少动态时完全跳过
+// 全面适配 Astro 5 ClientRouter：事件委托 + 换页后自动保持 Canvas 挂载
 ---
 <script>
-// @ts-nocheck 存量浏览器 JS 未做类型治理,先静默保门禁可用
+type Rgb = [number, number, number];
+
+interface InkBlob {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  c: Rgb;
+}
+
+type ClickEffect =
+  | { type: 'ink'; t: number; dur: number; blobs: InkBlob[] }
+  | { type: 'ripple'; t: number; dur: number; x: number; y: number; colors: Rgb[] };
+
+declare global {
+  interface Window {
+    __clickFxBound?: boolean;
+  }
+}
+
 (function initClickFx() {
+  if (window.__clickFxBound) return;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  window.__clickFxBound = true;
+
   const canvas = document.createElement('canvas');
   canvas.className = 'fx-canvas';
   canvas.setAttribute('aria-hidden', 'true');
-  document.body.appendChild(canvas);
   const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
   let dpr = 1;
+  function ensureMounted() {
+    if (document.body && !document.body.contains(canvas)) {
+      document.body.appendChild(canvas);
+    }
+  }
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = innerWidth * dpr;
-    canvas.height = innerHeight * dpr;
-    canvas.style.width = innerWidth + 'px';
-    canvas.style.height = innerHeight + 'px';
+    canvas.width = window.innerWidth * dpr;
+    canvas.height = window.innerHeight * dpr;
+    canvas.style.width = `${window.innerWidth}px`;
+    canvas.style.height = `${window.innerHeight}px`;
   }
+
+  ensureMounted();
   resize();
   window.addEventListener('resize', resize);
+  document.addEventListener('astro:page-load', () => {
+    ensureMounted();
+    resize();
+  });
 
   const PURPLES = ['#6d28d9', '#8b5cf6', '#a78bfa', '#c4b5fd'];
-  let effects = [];
+  let effects: ClickEffect[] = [];
 
   // 临时 canvas 用于将任意 CSS 颜色（含 oklch）转为 rgba 数组
-  const _c2 = document.createElement('canvas');
-  _c2.width = _c2.height = 1;
-  const _ctx2 = _c2.getContext('2d');
+  const probeCanvas = document.createElement('canvas');
+  probeCanvas.width = 1;
+  probeCanvas.height = 1;
+  const probeCtx = probeCanvas.getContext('2d', { willReadFrequently: true });
 
-  function colorToRgba(color) {
-    if (!color) return [167, 139, 250]; // 默认紫
-    _ctx2.fillStyle = '#000';
-    _ctx2.fillRect(0, 0, 1, 1);
-    _ctx2.fillStyle = color;
-    _ctx2.fillRect(0, 0, 1, 1);
-    const d = _ctx2.getImageData(0, 0, 1, 1).data;
+  function colorToRgba(color: string): Rgb {
+    if (!color || !probeCtx) return [167, 139, 250];
+    probeCtx.fillStyle = '#000';
+    probeCtx.fillRect(0, 0, 1, 1);
+    probeCtx.fillStyle = color;
+    probeCtx.fillRect(0, 0, 1, 1);
+    const d = probeCtx.getImageData(0, 0, 1, 1).data;
     return [d[0], d[1], d[2]];
   }
 
-  function rgbaA(rgb, a) {
+  const DEFAULT_PALETTE: Rgb[] = PURPLES.map((c) => colorToRgba(c));
+
+  function rgbaA(rgb: Rgb, a: number): string {
     return `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a})`;
   }
 
-  // 从被点击元素读取 --project-accent，生成调色板（返回 rgba 数组）
-  function getPalette(el) {
-    if (!el) return PURPLES.map(c => colorToRgba(c));
-    const styles = getComputedStyle(el);
-    const accent = styles.getPropertyValue('--project-accent').trim();
+  // 从被点击元素读取 --project-accent，生成调色板
+  function getPalette(el: Element | null): Rgb[] {
+    if (!el) return DEFAULT_PALETTE;
+    const accent = getComputedStyle(el).getPropertyValue('--project-accent').trim();
     if (accent) {
       const rgb = colorToRgba(accent);
-      // 生成由 accent 主色的调色板（主色 + 亮变体 + 柔和色）
-      const lighter = [Math.min(255, rgb[0] + 40), Math.min(255, rgb[1] + 40), Math.min(255, rgb[2] + 40)];
-      const softer = [Math.round(rgb[0] * 0.7 + 80), Math.round(rgb[1] * 0.7 + 80), Math.round(rgb[2] * 0.7 + 80)];
+      const lighter: Rgb = [Math.min(255, rgb[0] + 40), Math.min(255, rgb[1] + 40), Math.min(255, rgb[2] + 40)];
+      const softer: Rgb = [
+        Math.round(rgb[0] * 0.7 + 80),
+        Math.round(rgb[1] * 0.7 + 80),
+        Math.round(rgb[2] * 0.7 + 80),
+      ];
       return [rgb, lighter, rgb, softer];
     }
-    return PURPLES.map(c => colorToRgba(c));
+    return DEFAULT_PALETTE;
   }
+
+  let last = performance.now();
+  let running = false;
 
   function ensureLoop() {
-    if (!running) { running = true; requestAnimationFrame(frame); }
+    if (!running) {
+      running = true;
+      last = performance.now();
+      requestAnimationFrame(frame);
+    }
   }
 
-  // 墨水爆散：一圈有机墨滴从点击处炸开、减速、淡出
-  function inkBurst(x, y, palette) {
-    const colors = palette || PURPLES.map(c => colorToRgba(c));
-    const blobs = [];
+  function inkBurst(x: number, y: number, palette: Rgb[]) {
+    const blobs: InkBlob[] = [];
     const n = 14;
     for (let i = 0; i < n; i++) {
       const a = (Math.PI * 2 * i) / n + Math.random() * 0.5;
       const sp = 150 + Math.random() * 270;
-      blobs.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
-        r: 10 + Math.random() * 26, c: colors[(Math.random() * colors.length) | 0] });
+      blobs.push({
+        x,
+        y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        r: 10 + Math.random() * 26,
+        c: palette[(Math.random() * palette.length) | 0],
+      });
     }
     effects.push({ type: 'ink', t: 0, dur: 1.1, blobs });
     ensureLoop();
   }
 
-  // 能量波纹：三环冲击波 + 少量火花
-  function ripple(x, y, palette) {
-    const colors = palette || PURPLES.map(c => colorToRgba(c));
-    effects.push({ type: 'ripple', t: 0, dur: 0.7, x, y, colors });
-    const blobs = [];
+  function ripple(x: number, y: number, palette: Rgb[]) {
+    effects.push({ type: 'ripple', t: 0, dur: 0.7, x, y, colors: palette });
+    const blobs: InkBlob[] = [];
     for (let i = 0; i < 8; i++) {
       const a = Math.random() * Math.PI * 2;
       const sp = 200 + Math.random() * 240;
-      blobs.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
-        r: 2 + Math.random() * 3, c: colors[(Math.random() * colors.length) | 0] });
+      blobs.push({
+        x,
+        y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        r: 2 + Math.random() * 3,
+        c: palette[(Math.random() * palette.length) | 0],
+      });
     }
     effects.push({ type: 'ink', t: 0, dur: 0.5, blobs });
     ensureLoop();
   }
 
-  let last = performance.now();
-  let running = false;
-  function frame(now) {
+  function frame(now: number) {
+    if (!ctx) return;
     const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
     if (effects.length) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.save();
       ctx.scale(dpr, dpr);
-      effects = effects.filter(fx => (fx.t += dt) < fx.dur);
+      effects = effects.filter((fx) => (fx.t += dt) < fx.dur);
       for (const fx of effects) {
         const p = fx.t / fx.dur;
         const ease = 1 - Math.pow(1 - p, 3);
         const alpha = Math.pow(1 - p, 1.6);
         if (fx.type === 'ink') {
           for (const b of fx.blobs) {
-            b.x += b.vx * dt; b.y += b.vy * dt;
-            b.vx *= 0.94; b.vy *= 0.94;
+            b.x += b.vx * dt;
+            b.y += b.vy * dt;
+            b.vx *= 0.94;
+            b.vy *= 0.94;
             const r = b.r * (0.5 + ease * 1.4);
             const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, r);
             g.addColorStop(0, rgbaA(b.c, 0.55 * alpha));
@@ -122,11 +179,10 @@
             ctx.fill();
           }
         } else {
-          const ringColors = fx.colors || [colorToRgba('#a78bfa'), colorToRgba('#6d28d9')];
           for (let k = 0; k < 3; k++) {
             const kp = Math.min(Math.max(p * 1.6 - k * 0.22, 0), 1);
             if (kp <= 0) continue;
-            ctx.strokeStyle = rgbaA(k === 0 ? ringColors[0] : ringColors[1], (1 - kp) * 0.8 * alpha);
+            ctx.strokeStyle = rgbaA(k === 0 ? fx.colors[0] : fx.colors[1], (1 - kp) * 0.8 * alpha);
             ctx.lineWidth = (1 - kp) * 6 + 1;
             ctx.beginPath();
             ctx.arc(fx.x, fx.y, 12 + kp * 130, 0, Math.PI * 2);
@@ -136,20 +192,31 @@
       }
       ctx.restore();
     }
-    // BUG FIX #8: stop RAF when no effects to avoid idle CPU usage
     if (effects.length) {
       requestAnimationFrame(frame);
     } else {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
       running = false;
     }
   }
 
-  // 接线：按钮 → 波纹；导航/卡片/链接 → 墨水
-  document.querySelectorAll('.btn, .theme-toggle, .bg-toggle, .contact-form button, .back-to-top').forEach(el => {
-    el.addEventListener('click', e => ripple(e.clientX, e.clientY, getPalette(el)));
-  });
-  document.querySelectorAll('.nav-links a, .project-card, .contact-item, .featured-card, .footer-links a').forEach(el => {
-    el.addEventListener('click', e => inkBurst(e.clientX, e.clientY, getPalette(el)));
-  });
+  // 事件委托：跨 ClientRouter 路由切换持久有效
+  const RIPPLE_SEL = '.btn, .theme-toggle, .bg-toggle, .contact-form button, .back-to-top';
+  const INK_SEL = '.nav-links a, .project-card, .contact-item, .featured-card, .footer-links a, .tutorial-card';
+
+  document.addEventListener('click', (e) => {
+    const target = e.target as Element | null;
+    if (!target) return;
+    ensureMounted();
+    const rippleEl = target.closest(RIPPLE_SEL);
+    if (rippleEl) {
+      ripple(e.clientX, e.clientY, getPalette(rippleEl));
+      return;
+    }
+    const inkEl = target.closest(INK_SEL);
+    if (inkEl) {
+      inkBurst(e.clientX, e.clientY, getPalette(inkEl));
+    }
+  }, { passive: true });
 })();
 </script>

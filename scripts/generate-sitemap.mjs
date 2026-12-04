@@ -31,6 +31,12 @@ const urls = walk(dist).map((file) => {
   } else if (loc === '/blog.html') {
     changefreq = 'weekly';
     priority = '0.8';
+  } else if (loc === '/tutorials.html') {
+    changefreq = 'monthly';
+    priority = '0.7';
+  } else if (loc.startsWith('/tutorials/')) {
+    changefreq = 'monthly';
+    priority = '0.6';
   } else if (loc === '/lab.html') {
     changefreq = 'monthly';
     priority = '0.5';

@@ -19,6 +19,21 @@ const currentIdx = projectNav.findIndex(p => p.slug === slug);
 const prev = currentIdx > 0 ? projectNav[currentIdx - 1] : null;
 const next = currentIdx < projectNav.length - 1 ? projectNav[currentIdx + 1] : null;
 const current = projectNav[currentIdx];
+const canonical = `https://qtxingyue.me/projects/${slug}.html`;
+const jsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'CreativeWork',
+  name: title,
+  description: description || title,
+  url: canonical,
+  image: 'https://qtxingyue.me/og-image.png',
+  author: {
+    '@type': 'Person',
+    name: '钟文清',
+    alternateName: 'QT新月',
+    url: 'https://qtxingyue.me/',
+  },
+});
 ---
 
 <!DOCTYPE html>
@@ -29,10 +44,19 @@ const current = projectNav[currentIdx];
 <title>{title}</title>
 <ClientRouter />
 {description && <meta name="description" content={description}>}
+<link rel="canonical" href={canonical}>
+{prev && <link rel="prev" href={`/${prev.href}.html`}>}
+{next && <link rel="next" href={`/${next.href}.html`}>}
 <meta property="og:title" content={title}>
 {description && <meta property="og:description" content={description}>}
 <meta property="og:type" content="article">
+<meta property="og:url" content={canonical}>
+<meta property="og:site_name" content="QT新月">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://qtxingyue.me/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script type="application/ld+json" is:inline set:html={jsonLd} />
 <script is:inline>
   // 与主站 Base.astro 保持一致：首屏前读取已保存的明暗主题，杜绝跳详情页闪黑屏
   try { const t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
@@ -100,12 +124,20 @@ html { scrollbar-width: thin; scrollbar-color: oklch(38% 0.04 280 / 0.8) transpa
   src: url('/fonts/noto-serif-sc-900.woff2') format('woff2');
 }
 
-:root[data-accent] {
+body[data-accent] {
   --accent: var(--accent-override);
   --accent-soft: var(--accent-soft-override);
   --accent-dim: var(--accent-dim-override);
   --accent-glow: var(--accent-glow-override);
 }
+
+.skip-link {
+  position: fixed; top: -100px; left: 1rem; z-index: 10000;
+  padding: 0.55rem 1rem; border-radius: 10px;
+  background: var(--accent); color: #fff; font-size: 0.85rem; font-weight: 600;
+  transition: top 180ms ease;
+}
+.skip-link:focus { top: 1rem; color: #fff; }
 
 *,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
 html { scroll-behavior:smooth; -webkit-font-smoothing:antialiased; }
@@ -548,6 +580,7 @@ a:hover { color: var(--gold); }
 
 <div class="noise-overlay" aria-hidden="true"></div>
 <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
+<a href="#main" class="skip-link">跳至主要内容</a>
 
 <!-- 顶部导航 Header -->
 <header class="site-header">
@@ -562,7 +595,7 @@ a:hover { color: var(--gold); }
         <span class="crumb-title">{current.title}</span>
       </div>
     )}
-    <nav class="header-nav">
+    <nav class="header-nav" aria-label="项目切换导航">
       <a href={prev ? `/${prev.href}` : '#'} class={`nav-btn ${prev ? '' : 'disabled'}`} aria-label="上一个项目">
         <span>←</span>
         {prev && (<><span class="nav-emoji">{prev.emoji}</span><span class="nav-label">{prev.title}</span></>)}
@@ -577,9 +610,9 @@ a:hover { color: var(--gold); }
 </header>
 
 <!-- 页面内容 -->
-<div class={wide ? 'container wide' : 'container'}>
+<main id="main" class={wide ? 'container wide' : 'container'}>
   <slot />
-</div>
+</main>
 
 <!-- 底部项目导航 -->
 {(prev || next) && (
@@ -631,125 +664,154 @@ a:hover { color: var(--gold); }
 </div>
 
 <script is:inline>
-function initProjectLayout() {
-  const btn = document.getElementById('backToTop');
-  const prog = document.getElementById('scrollProgress');
+(function setupProjectLayout() {
   const cssScrollDriven = typeof CSS !== 'undefined' && !!CSS.supports && CSS.supports('animation-timeline: scroll()');
   let ticking = false;
-  function updateBtn() {
-    if (btn) {
-      if (window.scrollY > 600) btn.classList.add('visible');
-      else btn.classList.remove('visible');
-    }
+  let lastTriggerEl = null;
+
+  function updateScrollUi() {
+    const btn = document.getElementById('backToTop');
+    const prog = document.getElementById('scrollProgress');
+    if (btn) btn.classList.toggle('visible', window.scrollY > 600);
     if (prog && !cssScrollDriven) {
       const scrollable = document.documentElement.scrollHeight - window.innerHeight;
       prog.style.width = (scrollable > 0 ? Math.min(window.scrollY / scrollable * 100, 100) : 0) + '%';
     }
     ticking = false;
   }
-  window.addEventListener('scroll', () => {
-    if (!ticking) { requestAnimationFrame(updateBtn); ticking = true; }
-  }, { passive: true });
-  if (btn) {
-    btn.addEventListener('click', () => {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    });
-  }
 
-  document.querySelectorAll('pre').forEach(pre => {
-    if (pre.closest('.code-block-wrapper')) return;
-    const wrapper = document.createElement('div');
-    wrapper.className = 'code-block-wrapper';
-    pre.parentNode.insertBefore(wrapper, pre);
-    
-    const header = document.createElement('div');
-    header.className = 'code-block-header';
-    
-    let lang = 'CODE';
-    const codeEl = pre.querySelector('code');
-    if (codeEl) {
-      const classes = codeEl.className.split(' ');
-      for (const c of classes) {
-        if (c.startsWith('language-')) {
-          lang = c.replace('language-', '').toUpperCase();
-          break;
-        }
-      }
-    }
-    
-    const titleSpan = document.createElement('span');
-    titleSpan.textContent = lang;
-    
-    const copyBtn = document.createElement('button');
-    copyBtn.type = 'button';
-    copyBtn.className = 'code-block-copy-btn';
-    copyBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg> 复制';
-    
-    copyBtn.addEventListener('click', async () => {
-      const textToCopy = pre.innerText;
-      try {
-        await navigator.clipboard.writeText(textToCopy);
-        copyBtn.classList.add('copied');
-        copyBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> 已复制';
-        setTimeout(() => {
-          copyBtn.classList.remove('copied');
-          copyBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg> 复制';
-        }, 1800);
-      } catch (err) {
-        copyBtn.textContent = '复制失败';
-      }
-    });
-    
-    header.appendChild(titleSpan);
-    header.appendChild(copyBtn);
-    wrapper.appendChild(header);
-    wrapper.appendChild(pre);
-  });
-
-  const lightbox = document.getElementById('imageLightbox');
-  const lightboxImg = document.getElementById('lightboxImg');
-  const lightboxClose = document.getElementById('lightboxClose');
-  const lightboxBackdrop = document.getElementById('lightboxBackdrop');
-
-  function openLightbox(src, alt) {
-    if (!lightbox || !lightboxImg) return;
-    lightboxImg.src = src;
-    lightboxImg.alt = alt || '大图预览';
-    lightbox.classList.add('active');
-    lightbox.setAttribute('aria-hidden', 'false');
-    document.body.style.overflow = 'hidden';
-  }
-
-  function closeLightbox() {
-    if (!lightbox) return;
+  function closeImageLightbox() {
+    const lightbox = document.getElementById('imageLightbox');
+    if (!lightbox || !lightbox.classList.contains('active')) return;
     lightbox.classList.remove('active');
     lightbox.setAttribute('aria-hidden', 'true');
     document.body.style.overflow = '';
+    if (lastTriggerEl && typeof lastTriggerEl.focus === 'function') {
+      lastTriggerEl.focus();
+      lastTriggerEl = null;
+    }
   }
 
-  if (lightbox) {
-    document.querySelectorAll('.screenshot img, .gallery-card-img, .card-grid img, table img, .container img').forEach(img => {
-      if (img.closest('.site-header') || img.closest('.brand')) return;
-      img.style.cursor = 'zoom-in';
-      img.addEventListener('click', (e) => {
-        e.preventDefault();
-        openLightbox(img.currentSrc || img.src, img.alt);
-      });
-    });
-
-    if (lightboxClose) lightboxClose.addEventListener('click', closeLightbox);
-    if (lightboxBackdrop) lightboxBackdrop.addEventListener('click', closeLightbox);
-    
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && lightbox.classList.contains('active')) {
-        closeLightbox();
+  function reportProjectHit() {
+    try {
+      const payload = JSON.stringify({ path: location.pathname, ref: document.referrer || '' });
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon('/api/analytics/hit', new Blob([payload], { type: 'application/json' }));
+      } else {
+        fetch('/api/analytics/hit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
+          keepalive: true,
+        }).catch(() => {});
       }
+    } catch (_) {}
+  }
+
+  if (!document.documentElement.dataset.projLayoutGlobal) {
+    document.documentElement.dataset.projLayoutGlobal = '1';
+    window.addEventListener('scroll', () => {
+      if (!ticking) { requestAnimationFrame(updateScrollUi); ticking = true; }
+    }, { passive: true });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeImageLightbox();
     });
   }
-}
 
-document.addEventListener('astro:page-load', initProjectLayout);
-initProjectLayout();
+  function initProjectLayout() {
+    const main = document.getElementById('main');
+    if (!main || main.dataset.projLayoutInit) return;
+    main.dataset.projLayoutInit = '1';
+
+    updateScrollUi();
+    reportProjectHit();
+
+    const btn = document.getElementById('backToTop');
+    if (btn) {
+      btn.onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    const copyIcon = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg> 复制';
+    const copiedIcon = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> 已复制';
+
+    document.querySelectorAll('pre').forEach(pre => {
+      if (pre.closest('.code-block-wrapper') || !pre.parentNode) return;
+      const wrapper = document.createElement('div');
+      wrapper.className = 'code-block-wrapper';
+      pre.parentNode.insertBefore(wrapper, pre);
+
+      const header = document.createElement('div');
+      header.className = 'code-block-header';
+
+      let lang = 'CODE';
+      const codeEl = pre.querySelector('code');
+      if (codeEl) {
+        for (const c of codeEl.className.split(' ')) {
+          if (c.startsWith('language-')) {
+            lang = c.replace('language-', '').toUpperCase();
+            break;
+          }
+        }
+      }
+
+      const titleSpan = document.createElement('span');
+      titleSpan.textContent = lang;
+
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'code-block-copy-btn';
+      copyBtn.innerHTML = copyIcon;
+
+      copyBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(pre.innerText);
+          copyBtn.classList.add('copied');
+          copyBtn.innerHTML = copiedIcon;
+          setTimeout(() => {
+            copyBtn.classList.remove('copied');
+            copyBtn.innerHTML = copyIcon;
+          }, 1800);
+        } catch (_) {
+          copyBtn.textContent = '复制失败';
+        }
+      });
+
+      header.appendChild(titleSpan);
+      header.appendChild(copyBtn);
+      wrapper.appendChild(header);
+      wrapper.appendChild(pre);
+    });
+
+    const lightbox = document.getElementById('imageLightbox');
+    const lightboxImg = document.getElementById('lightboxImg');
+    const lightboxClose = document.getElementById('lightboxClose');
+    const lightboxBackdrop = document.getElementById('lightboxBackdrop');
+
+    if (lightbox && lightboxImg) {
+      document.querySelectorAll('#main img').forEach(img => {
+        // 跳过对比滑块、自定义画廊与灯箱自身，避免交互冲突与双灯箱重叠
+        if (img.closest('.img-compare, .gallery-card, .lightbox, .image-lightbox, .site-header, .brand, [data-no-lightbox]')) return;
+        img.style.cursor = 'zoom-in';
+        img.addEventListener('click', (e) => {
+          e.preventDefault();
+          lastTriggerEl = document.activeElement;
+          lightboxImg.src = img.currentSrc || img.src;
+          lightboxImg.alt = img.alt || '大图预览';
+          lightbox.classList.add('active');
+          lightbox.setAttribute('aria-hidden', 'false');
+          document.body.style.overflow = 'hidden';
+          if (lightboxClose) lightboxClose.focus();
+        });
+      });
+
+      if (lightboxClose) lightboxClose.onclick = closeImageLightbox;
+      if (lightboxBackdrop) lightboxBackdrop.onclick = closeImageLightbox;
+    }
+  }
+
+  document.addEventListener('astro:page-load', initProjectLayout);
+  if (document.readyState !== 'loading') initProjectLayout();
+})();
 </script>
 
 <AiAssistant />

@@ -18,17 +18,26 @@ const {
 } = Astro.props;
 ---
 
-<div class={`img-compare ${className}`} style={`--aspect:${aspectRatio};`} role="region" aria-label="图片风格对比滑块">
+<div
+  class={`img-compare ${className}`}
+  style={`--aspect:${aspectRatio};`}
+  role="slider"
+  tabindex="0"
+  aria-label={`图片对比滑块：${beforeLabel} 与 ${afterLabel}`}
+  aria-valuemin="0"
+  aria-valuemax="100"
+  aria-valuenow="50"
+>
   <div class="img-compare-inner">
     <!-- Before 原始图 -->
     <div class="img-compare-item before">
-      <img src={beforeImg} alt={beforeLabel} loading="lazy" decoding="async" />
+      <img src={beforeImg} alt={beforeLabel} loading="lazy" decoding="async" draggable="false" />
       <span class="compare-badge before-badge">📸 {beforeLabel}</span>
     </div>
 
     <!-- After 风格化图 (带 clip-path 裁切) -->
     <div class="img-compare-item after">
-      <img src={afterImg} alt={afterLabel} loading="lazy" decoding="async" />
+      <img src={afterImg} alt={afterLabel} loading="lazy" decoding="async" draggable="false" />
       <span class="compare-badge after-badge">🎨 {afterLabel}</span>
     </div>
 
@@ -48,53 +57,73 @@ const {
 </div>
 
 <script>
-(function initImageCompare() {
-  document.querySelectorAll('.img-compare').forEach((container) => {
-    const el = container as HTMLElement;
-    const after = el.querySelector('.img-compare-item.after') as HTMLElement;
-    const divider = el.querySelector('.compare-divider') as HTMLElement;
-    if (!after || !divider) return;
+function initImageCompare() {
+  document.querySelectorAll<HTMLElement>('.img-compare').forEach((el) => {
+    if (el.dataset.compareInit) return;
+    el.dataset.compareInit = '1';
 
-    let isDown = false;
+    let current = 50;
+    let dragging = false;
 
     function setPosition(percentage: number) {
-      const p = Math.max(0, Math.min(100, percentage));
-      el.style.setProperty('--pos', `${p}%`);
+      current = Math.max(0, Math.min(100, Math.round(percentage * 10) / 10));
+      el.style.setProperty('--pos', `${current}%`);
+      el.setAttribute('aria-valuenow', String(Math.round(current)));
     }
 
-    function onMove(clientX: number) {
+    function updateFromClientX(clientX: number) {
       const rect = el.getBoundingClientRect();
-      const x = clientX - rect.left;
-      const p = (x / rect.width) * 100;
-      setPosition(p);
+      if (rect.width <= 0) return;
+      setPosition(((clientX - rect.left) / rect.width) * 100);
     }
 
-    // 鼠标事件
-    el.addEventListener('mousedown', (e) => {
-      isDown = true;
-      onMove(e.clientX);
+    // 统一 Pointer Events + setPointerCapture，无需在 window 挂全局监听，杜绝 SPA 内存泄漏
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      dragging = true;
+      el.setPointerCapture(e.pointerId);
+      updateFromClientX(e.clientX);
     });
-    window.addEventListener('mousemove', (e) => {
-      if (!isDown) return;
-      onMove(e.clientX);
+
+    el.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      updateFromClientX(e.clientX);
     });
-    window.addEventListener('mouseup', () => { isDown = false; });
 
-    // 触摸手势事件
-    el.addEventListener('touchstart', (e) => {
-      isDown = true;
-      if (e.touches.length) onMove(e.touches[0].clientX);
-    }, { passive: true });
-    window.addEventListener('touchmove', (e) => {
-      if (!isDown || !e.touches.length) return;
-      onMove(e.touches[0].clientX);
-    }, { passive: true });
-    window.addEventListener('touchend', () => { isDown = false; });
+    const stopDrag = (e: PointerEvent) => {
+      if (!dragging) return;
+      dragging = false;
+      if (el.hasPointerCapture(e.pointerId)) {
+        el.releasePointerCapture(e.pointerId);
+      }
+    };
+    el.addEventListener('pointerup', stopDrag);
+    el.addEventListener('pointercancel', stopDrag);
 
-    // 初始位置 50%
+    // 键盘无障碍支持：左右方向键微调，Shift 加速，Home/End 归零/满幅
+    el.addEventListener('keydown', (e) => {
+      const step = e.shiftKey ? 15 : 5;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setPosition(current - step);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setPosition(current + step);
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        setPosition(0);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        setPosition(100);
+      }
+    });
+
     setPosition(50);
   });
-})();
+}
+
+document.addEventListener('astro:page-load', initImageCompare);
+if (document.readyState !== 'loading') initImageCompare();
 </script>
 
 <style>
@@ -113,6 +142,10 @@ const {
   touch-action: pan-y;
   cursor: ew-resize;
 }
+.img-compare:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
 .img-compare-inner {
   position: relative;
   width: 100%;
@@ -130,6 +163,7 @@ const {
   height: 100%;
   object-fit: cover;
   display: block;
+  pointer-events: none;
 }
 .img-compare-item.after {
   clip-path: polygon(var(--pos) 0, 100% 0, 100% 100%, var(--pos) 100%);
@@ -192,9 +226,10 @@ const {
   justify-content: center;
   gap: 1px;
   box-shadow: 0 4px 18px oklch(0% 0 0 / 0.5), 0 0 0 3px oklch(60% 0.18 280 / 0.4);
-  transition: transform 200ms var(--spring);
+  transition: transform 200ms var(--ease-out-expo);
 }
-.img-compare:hover .divider-handle {
+.img-compare:hover .divider-handle,
+.img-compare:focus-visible .divider-handle {
   transform: scale(1.12);
 }
 [data-theme="light"] .img-compare {
