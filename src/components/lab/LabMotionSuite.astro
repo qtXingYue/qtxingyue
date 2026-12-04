@@ -1,0 +1,1602 @@
+---
+import { featured, projectsMain, projectsAI, projectsWeb } from '../../data/projects';
+
+interface Props {
+  mode: 'curated' | 'flagship';
+  /** 是否显示左下角实验室对比切换坞（正式首页设为 false） */
+  showDock?: boolean;
+}
+
+const { mode, showDock = true } = Astro.props;
+const isFlagship = mode === 'flagship';
+
+interface CmdItem {
+  id: string;
+  group: '快捷指令' | '项目作品' | '教程与页面';
+  code: string;
+  icon: string;
+  title: string;
+  subtitle: string;
+  keywords: string;
+  href?: string;
+  action?: 'ai' | 'theme' | 'bg' | 'contact';
+}
+
+const allProjects = [...projectsMain, ...projectsAI, ...projectsWeb].sort((a, b) =>
+  a.num.localeCompare(b.num),
+);
+
+const cmdItems: CmdItem[] = isFlagship
+  ? [
+      {
+        id: 'act-ai',
+        group: '快捷指令',
+        code: 'AI',
+        icon: '✦',
+        title: '唤醒 Hermes AI 简历导览助手',
+        subtitle: '打开右下角数字分身对话窗，直接提问项目细节',
+        keywords: 'ai hermes assistant 助手 问答 简历 导览 chat',
+        action: 'ai',
+      },
+      {
+        id: 'act-theme',
+        group: '快捷指令',
+        code: 'THEME',
+        icon: '🌗',
+        title: '切换明暗主题 (Dark / Light)',
+        subtitle: '在黑曜石暗色与凝脂亮色主题之间即时切换',
+        keywords: 'theme dark light 主题 暗色 亮色 夜间 日间 模式',
+        action: 'theme',
+      },
+      {
+        id: 'act-bg',
+        group: '快捷指令',
+        code: 'BG',
+        icon: '🎞️',
+        title: '切换背景氛围模式',
+        subtitle: '循环切换：视频森林 / 极光粒子网 / 纯净静态',
+        keywords: 'background video aurora 背景 视频 极光 静态 粒子',
+        action: 'bg',
+      },
+      {
+        id: 'act-contact',
+        group: '快捷指令',
+        code: 'MSG',
+        icon: '📬',
+        title: '跳至联系信箱 · 发送即时消息',
+        subtitle: '平滑滚至页尾留言卡并聚焦姓名输入框',
+        keywords: 'contact email message 联系 邮箱 留言 合作 岗位',
+        action: 'contact',
+      },
+      ...(showDock
+        ? [
+            {
+              id: 'nav-exp04',
+              group: '快捷指令' as const,
+              code: 'EXP-04',
+              icon: '🧪',
+              title: '切换对比：实验品四（克制精选高定版 01–04）',
+              subtitle: '对比不含跨页全徽章变形与命令面板的克制版本',
+              keywords: 'lab exp04 实验品四 对比 精选',
+              href: '/lab/exp-04-editorial.html',
+            },
+          ]
+        : []),
+      {
+        id: 'proj-00',
+        group: '项目作品',
+        code: '00',
+        icon: featured.emoji,
+        title: `${featured.title} · ${featured.titleSub}`,
+        subtitle: 'COVER STORY · Astro 5 / GSAP / Cloudflare Pages / D1 + R2',
+        keywords: '00 portfolio astro gsap cloudflare d1 r2 作品集 边缘部署',
+        href: `/${featured.href.replace(/^\//, '')}.html`,
+      },
+      ...allProjects.map((p): CmdItem => ({
+        id: `proj-${p.num}`,
+        group: '项目作品',
+        code: p.num,
+        icon: p.emoji,
+        title: p.title,
+        subtitle: `${p.category} · ${p.tech.slice(0, 4).join(' / ')}`,
+        keywords: `${p.num} ${p.category} ${p.title} ${p.tech.join(' ')} ${p.desc}`,
+        href: p.link ? `/${p.link.href.replace(/^\//, '')}.html` : '#projects',
+      })),
+      {
+        id: 'tut-cpp',
+        group: '教程与页面',
+        code: 'TUT-01',
+        icon: '🚀',
+        title: 'C++ 零基础入门教程',
+        subtitle: '20 章 · 41 节 · 图解 + 可运行代码 + 实战项目',
+        keywords: 'cpp c++ 教程 零基础 入门 编程',
+        href: '/tutorials/cpp-tutorial.html',
+      },
+      {
+        id: 'tut-ds',
+        group: '教程与页面',
+        code: 'TUT-02',
+        icon: '📊',
+        title: '数据结构 · 考研 408 复习笔记',
+        subtitle: '全考点 · 23 节 · 手算模板 + 真题风格代码',
+        keywords: 'ds data structure 数据结构 408 考研 算法 树 图',
+        href: '/tutorials/ds-tutorial.html',
+      },
+      {
+        id: 'tut-spring',
+        group: '教程与页面',
+        code: 'TUT-03',
+        icon: '🌱',
+        title: 'Spring 全家桶实战教程',
+        subtitle: '11 章 · 53 段代码 · Spring / MVC / Boot / MyBatis',
+        keywords: 'spring boot mybatis java 后端 教程',
+        href: '/tutorials/spring-tutorial.html',
+      },
+      {
+        id: 'tut-crawler',
+        group: '教程与页面',
+        code: 'TUT-04',
+        icon: '🕷️',
+        title: 'Python 爬虫实战主线',
+        subtitle: '14 章 + 附录 · 并发提速 / 反爬对抗 / Scrapy',
+        keywords: 'python crawler spider scrapy 爬虫 反爬 教程',
+        href: '/tutorials/crawler-tutorial.html',
+      },
+      {
+        id: 'tut-en',
+        group: '教程与页面',
+        code: 'TUT-05',
+        icon: '📚',
+        title: '英语语法通关路线',
+        subtitle: '16 节 · 33 张对比卡 · 从词性到三大从句',
+        keywords: 'english grammar 英语 语法 从句 教程',
+        href: '/tutorials/english-grammar.html',
+      },
+      {
+        id: 'page-blog',
+        group: '教程与页面',
+        code: 'BLOG',
+        icon: '✍️',
+        title: '技术与随笔博客',
+        subtitle: '阅读最新文章与开发笔记',
+        keywords: 'blog article 博客 文章 随笔',
+        href: '/blog.html',
+      },
+      {
+        id: 'page-lab',
+        group: '教程与页面',
+        code: 'LAB',
+        icon: '🔬',
+        title: '返回实验室总览页',
+        subtitle: '查看全部 5 组视觉与交互实验原型',
+        keywords: 'lab experiments 实验室 原型 总览',
+        href: '/lab.html',
+      },
+      {
+        id: 'page-home',
+        group: '教程与页面',
+        code: 'LIVE',
+        icon: '🏠',
+        title: '返回线上正式版首页',
+        subtitle: '查看当前未改动的主站基线版本',
+        keywords: 'home index 首页 主站 正式版',
+        href: '/',
+      },
+    ]
+  : [];
+---
+
+<div
+  id="labMotionRoot"
+  data-lab-mode={mode}
+  data-cmd-items={isFlagship ? JSON.stringify(cmdItems) : undefined}
+  hidden
+></div>
+
+{showDock && (
+  <!-- 左下角实验版本对比切换胶囊（避开右下角 AI 助手与返回顶部） -->
+  <aside class="lab-dock" id="labDock" aria-label="实验室版本切换台">
+    <span class={`lab-dock-badge ${isFlagship ? 'is-flagship' : 'is-curated'}`}>
+      <i class="lab-dock-dot" aria-hidden="true"></i>
+      {isFlagship ? 'EXP-05 · 满配版 (01–06)' : 'EXP-04 · 精选版 (01–04)'}
+    </span>
+    {isFlagship && (
+      <button type="button" class="lab-dock-cmd" data-open-cmd aria-label="打开命令面板">
+        ⌘K 面板
+      </button>
+    )}
+    <a
+      class="lab-dock-switch"
+      href={isFlagship ? '/lab/exp-04-editorial.html' : '/lab/exp-05-flagship.html'}
+    >
+      {isFlagship ? '← 对比 EXP-04' : '体验 EXP-05 →'}
+    </a>
+    <a class="lab-dock-back" href="/lab.html" title="返回实验室列表">实验室</a>
+  </aside>
+)}
+
+{isFlagship && (
+  <div class="lab-cmd-backdrop" id="labCmdBackdrop" aria-hidden="true">
+    <div
+      class="lab-cmd-dialog"
+      id="labCmdDialog"
+      role="dialog"
+      aria-modal="true"
+      aria-label="全局命令面板"
+    >
+      <div class="lab-cmd-head">
+        <span class="lab-cmd-search-icon" aria-hidden="true">⌕</span>
+        <input
+          id="labCmdInput"
+          class="lab-cmd-input"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="搜索 16 个项目、5 部教程，或输入 AI / 主题 / 背景..."
+          aria-label="搜索命令或项目"
+        />
+        <kbd class="lab-cmd-esc">ESC</kbd>
+      </div>
+      <div class="lab-cmd-list" id="labCmdList" role="listbox" aria-label="匹配结果"></div>
+      <div class="lab-cmd-foot">
+        <span><kbd>↑</kbd><kbd>↓</kbd> 导航</span>
+        <span><kbd>↵</kbd> 执行</span>
+        <span><kbd>ESC</kbd> 关闭</span>
+        <span class="lab-cmd-foot-brand">OBSIDIAN COMMAND // 01–06</span>
+      </div>
+    </div>
+  </div>
+)}
+
+<style is:global>
+  /* ═══ 01. 滑动胶囊导航 + 物理磁吸按钮（仅在实验页激活） ═══ */
+  html[data-lab-suite] #navLinks {
+    position: relative;
+    isolation: isolate;
+  }
+  html[data-lab-suite] #navLinks a {
+    position: relative;
+    z-index: 1;
+    transition: color 200ms ease;
+  }
+  html[data-lab-suite] #navLinks a:hover,
+  html[data-lab-suite] #navLinks a[aria-current="page"] {
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  .lab-nav-pill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 0;
+    border-radius: 999px;
+    pointer-events: none;
+    opacity: 0;
+    background: linear-gradient(135deg, oklch(64% 0.18 280 / 0.22), oklch(80% 0.14 95 / 0.14));
+    border: 1px solid oklch(80% 0.14 95 / 0.34);
+    box-shadow:
+      0 6px 20px oklch(0% 0 0 / 0.24),
+      inset 0 1px 0 oklch(100% 0 0 / 0.16);
+    transition:
+      transform 340ms cubic-bezier(0.22, 1, 0.36, 1),
+      width 340ms cubic-bezier(0.22, 1, 0.36, 1),
+      height 340ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 200ms ease;
+    will-change: transform, width;
+  }
+  [data-theme="light"] .lab-nav-pill {
+    background: linear-gradient(135deg, oklch(56% 0.18 280 / 0.13), oklch(72% 0.14 85 / 0.12));
+    border-color: oklch(52% 0.18 280 / 0.28);
+    box-shadow: 0 4px 14px oklch(30% 0.05 280 / 0.1);
+  }
+
+  /* 磁吸独立位移属性（与原有 transform 互不覆盖） */
+  html[data-lab-suite] .btn-primary,
+  html[data-lab-suite] .btn-ghost,
+  html[data-lab-suite] .hero-card-mark,
+  html[data-lab-suite] #aiTriggerBtn,
+  html[data-lab-suite] .cmd-trigger {
+    translate: var(--mag-x, 0px) var(--mag-y, 0px);
+    transition:
+      translate 380ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 300ms var(--ease-out-expo),
+      background 250ms ease,
+      border-color 250ms ease,
+      box-shadow 300ms var(--ease-out-expo);
+  }
+  html[data-lab-suite] [data-mag-active="1"] {
+    transition:
+      translate 70ms linear,
+      transform 300ms var(--ease-out-expo),
+      background 250ms ease,
+      border-color 250ms ease,
+      box-shadow 300ms var(--ease-out-expo) !important;
+  }
+
+  /* 顶栏 ⌘K 命令按钮 */
+  .cmd-trigger {
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid oklch(80% 0.14 95 / 0.32);
+    background: oklch(80% 0.14 95 / 0.09);
+    color: var(--gold);
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.12);
+  }
+  .cmd-trigger:hover {
+    background: oklch(80% 0.14 95 / 0.2);
+    border-color: var(--gold);
+    box-shadow: 0 6px 20px oklch(80% 0.14 95 / 0.22);
+  }
+  [data-theme="light"] .cmd-trigger {
+    background: oklch(50% 0.15 70 / 0.08);
+    border-color: oklch(50% 0.15 70 / 0.28);
+  }
+  @media (max-width: 640px) {
+    .cmd-trigger {
+      padding: 0 9px;
+      height: 34px;
+      font-size: 0.68rem;
+    }
+  }
+
+  /* ═══ 02. Bento 跨卡联动边框光晕（Proximity Border Glow） ═══ */
+  html[data-lab-suite] .skill-bento-card,
+  html[data-lab-suite] .honor-card,
+  html[data-lab-suite] .stat-card,
+  html[data-lab-suite] .project-card-m,
+  html[data-lab-suite] .contact-item {
+    position: relative;
+  }
+  .lab-prox-border {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.35px;
+    pointer-events: none;
+    z-index: 4;
+    opacity: var(--prox-alpha, 0);
+    transition: opacity 280ms ease;
+    background: radial-gradient(
+      270px circle at var(--px, -999px) var(--py, -999px),
+      oklch(84% 0.14 95 / 0.92),
+      color-mix(in oklab, var(--project-accent, var(--accent)) 72%, transparent) 44%,
+      transparent 74%
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask-composite: exclude;
+  }
+  [data-theme="light"] .lab-prox-border {
+    background: radial-gradient(
+      260px circle at var(--px, -999px) var(--py, -999px),
+      oklch(55% 0.19 280 / 0.85),
+      oklch(56% 0.15 75 / 0.55) 45%,
+      transparent 74%
+    );
+  }
+
+  /* ═══ 03. 索引列表「悬浮胶片预览窗」（Floating Film Preview） ═══ */
+  .lab-index-preview {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 288px;
+    z-index: 140;
+    pointer-events: none;
+    border-radius: 16px;
+    overflow: hidden;
+    background: oklch(11% 0.016 270 / 0.92);
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    border: 1px solid oklch(80% 0.14 95 / 0.34);
+    box-shadow:
+      0 24px 56px oklch(0% 0 0 / 0.52),
+      0 0 0 1px oklch(100% 0 0 / 0.06) inset;
+    opacity: 0;
+    transform: translate3d(-999px, -999px, 0) scale(0.92);
+    transition: opacity 200ms ease;
+    will-change: transform, opacity;
+  }
+  .lab-index-preview.is-visible {
+    opacity: 1;
+  }
+  [data-theme="light"] .lab-index-preview {
+    background: oklch(99% 0.004 280 / 0.94);
+    border-color: oklch(52% 0.18 280 / 0.28);
+    box-shadow: 0 20px 46px oklch(28% 0.06 280 / 0.18);
+  }
+  .lab-ip-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 12px;
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    letter-spacing: 0.1em;
+    color: var(--gold);
+    border-bottom: 1px solid var(--border);
+    background: oklch(100% 0 0 / 0.03);
+  }
+  .lab-ip-holes {
+    display: inline-flex;
+    gap: 4px;
+  }
+  .lab-ip-holes i {
+    width: 5px;
+    height: 5px;
+    border-radius: 1.5px;
+    background: oklch(80% 0.14 95 / 0.45);
+  }
+  .lab-ip-stage {
+    position: relative;
+    aspect-ratio: 16 / 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .lab-ip-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 380ms var(--ease-out-expo), opacity 220ms ease;
+  }
+  .lab-ip-emoji {
+    position: absolute;
+    font-size: 2.6rem;
+    filter: drop-shadow(0 10px 24px oklch(0% 0 0 / 0.45));
+    opacity: 0;
+    transition: opacity 180ms ease;
+  }
+  .lab-index-preview[data-fallback="1"] .lab-ip-img {
+    opacity: 0.28;
+  }
+  .lab-index-preview[data-fallback="1"] .lab-ip-emoji {
+    opacity: 1;
+  }
+  .lab-ip-foot {
+    padding: 8px 12px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    border-top: 1px solid var(--border);
+  }
+
+  /* ═══ 04. 堆叠景深压暗 + 15 号「月忆」HUD 遥测浮层 ═══ */
+  html[data-lab-suite] .projects-stack .project-card-inner {
+    position: relative;
+  }
+  html[data-lab-suite] .projects-stack .project-card-inner::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 6;
+    background: oklch(5% 0.015 270 / var(--stack-dim, 0));
+    transition: background 90ms linear;
+  }
+  html[data-lab-suite][data-theme="light"] .projects-stack .project-card-inner::after {
+    background: oklch(18% 0.02 270 / calc(var(--stack-dim, 0) * 0.42));
+  }
+
+  .pv-yueyi-hud {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    border-radius: 10px;
+    background: oklch(9% 0.02 260 / 0.78);
+    backdrop-filter: blur(14px) saturate(160%);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    border: 1px solid rgba(56, 189, 248, 0.34);
+    box-shadow:
+      0 10px 28px oklch(0% 0 0 / 0.42),
+      inset 0 1px 0 oklch(100% 0 0 / 0.1);
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    color: #e2e8f0;
+    overflow: hidden;
+  }
+  .pv-yueyi-hud::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 65%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.18), transparent);
+    animation: yueyiScan 4.2s ease-in-out infinite;
+    pointer-events: none;
+  }
+  @keyframes yueyiScan {
+    0%, 35% { left: -100%; }
+    85%, 100% { left: 140%; }
+  }
+  .pv-yueyi-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #38bdf8;
+    box-shadow: 0 0 10px #38bdf8;
+    flex-shrink: 0;
+    animation: yueyiPulse 2s ease-in-out infinite;
+  }
+  @keyframes yueyiPulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.82); }
+  }
+  .pv-yueyi-pipeline {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: oklch(86% 0.02 250);
+  }
+  .pv-yueyi-pipeline b {
+    color: #7dd3fc;
+    font-weight: 700;
+  }
+  .pv-yueyi-pipeline i {
+    font-style: normal;
+    color: var(--gold);
+    margin-inline: 4px;
+  }
+  .pv-yueyi-badge {
+    flex-shrink: 0;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 0.6rem;
+    font-weight: 700;
+    color: #34d399;
+    background: rgba(52, 211, 153, 0.14);
+    border: 1px solid rgba(52, 211, 153, 0.32);
+  }
+
+  /* ═══ 05. 共享元素跨页变形 2.0 弹簧曲线（仅实验五激活） ═══ */
+  html[data-lab-suite="flagship"]::view-transition-group(*) {
+    animation-duration: 420ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* ═══ 06. 全局 Ctrl+K / ⌘K 黑金毛玻璃命令面板（实验五专属） ═══ */
+  .lab-cmd-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10020;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: clamp(3.5rem, 11vh, 7.5rem) 1rem 2rem;
+    background: oklch(5% 0.015 270 / 0.66);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 200ms ease, visibility 200ms ease;
+  }
+  .lab-cmd-backdrop.open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+  .lab-cmd-dialog {
+    width: min(640px, 100%);
+    max-height: min(540px, 76dvh);
+    display: flex;
+    flex-direction: column;
+    border-radius: 20px;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse 70% 45% at 15% 0%, oklch(80% 0.14 95 / 0.1), transparent 70%),
+      linear-gradient(165deg, oklch(15% 0.016 270 / 0.96), oklch(10% 0.014 270 / 0.98));
+    border: 1px solid oklch(80% 0.14 95 / 0.32);
+    box-shadow:
+      0 32px 80px oklch(0% 0 0 / 0.65),
+      0 0 0 1px oklch(100% 0 0 / 0.07) inset;
+    transform: translateY(-10px) scale(0.975);
+    transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .lab-cmd-backdrop.open .lab-cmd-dialog {
+    transform: translateY(0) scale(1);
+  }
+  [data-theme="light"] .lab-cmd-dialog {
+    background: linear-gradient(165deg, oklch(99.5% 0.003 280 / 0.98), oklch(96.5% 0.006 280 / 0.98));
+    border-color: oklch(50% 0.16 280 / 0.25);
+    box-shadow: 0 28px 70px oklch(25% 0.05 280 / 0.22);
+  }
+  .lab-cmd-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+  .lab-cmd-search-icon {
+    font-size: 1.15rem;
+    color: var(--gold);
+    line-height: 1;
+  }
+  .lab-cmd-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 0.96rem;
+  }
+  .lab-cmd-input::placeholder {
+    color: var(--text-muted);
+  }
+  .lab-cmd-esc,
+  .lab-cmd-foot kbd {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: oklch(100% 0 0 / 0.06);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+  [data-theme="light"] .lab-cmd-esc,
+  [data-theme="light"] .lab-cmd-foot kbd {
+    background: oklch(0% 0 0 / 0.04);
+  }
+  .lab-cmd-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 10px 12px;
+  }
+  .lab-cmd-group {
+    padding: 8px 10px 4px;
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.14em;
+    color: var(--gold);
+    text-transform: uppercase;
+  }
+  .lab-cmd-item {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 12px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background 140ms ease, border-color 140ms ease;
+  }
+  .lab-cmd-item.is-active {
+    background: linear-gradient(90deg, oklch(60% 0.18 280 / 0.18), oklch(80% 0.14 95 / 0.08));
+    border-color: oklch(80% 0.14 95 / 0.34);
+  }
+  [data-theme="light"] .lab-cmd-item.is-active {
+    background: linear-gradient(90deg, oklch(55% 0.18 280 / 0.1), oklch(65% 0.14 80 / 0.08));
+    border-color: oklch(52% 0.18 280 / 0.28);
+  }
+  .lab-cmd-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.05rem;
+    background: oklch(100% 0 0 / 0.05);
+    border: 1px solid var(--border);
+  }
+  [data-theme="light"] .lab-cmd-icon {
+    background: oklch(0% 0 0 / 0.035);
+  }
+  .lab-cmd-main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .lab-cmd-title {
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lab-cmd-sub {
+    font-size: 0.73rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lab-cmd-code {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    color: var(--text-muted);
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+  }
+  .lab-cmd-item.is-active .lab-cmd-code {
+    color: var(--gold);
+    border-color: oklch(80% 0.14 95 / 0.38);
+  }
+  .lab-cmd-empty {
+    padding: 2.2rem 1rem;
+    text-align: center;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+  .lab-cmd-foot {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 9px 18px;
+    border-top: 1px solid var(--border);
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    background: oklch(0% 0 0 / 0.18);
+  }
+  [data-theme="light"] .lab-cmd-foot {
+    background: oklch(0% 0 0 / 0.025);
+  }
+  .lab-cmd-foot-brand {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    letter-spacing: 0.1em;
+    color: var(--gold);
+  }
+
+  /* ═══ 实验对比悬浮切换坞（左下角，不挡右下角 AI 按钮） ═══ */
+  .lab-dock {
+    position: fixed;
+    left: 1.4rem;
+    bottom: 1.4rem;
+    z-index: 92;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px 6px 12px;
+    border-radius: 999px;
+    background: oklch(12% 0.016 270 / 0.82);
+    backdrop-filter: blur(20px) saturate(170%);
+    -webkit-backdrop-filter: blur(20px) saturate(170%);
+    border: 1px solid oklch(80% 0.14 95 / 0.28);
+    box-shadow: 0 14px 36px oklch(0% 0 0 / 0.42);
+    font-size: 0.74rem;
+  }
+  [data-theme="light"] .lab-dock {
+    background: oklch(100% 0 0 / 0.88);
+    border-color: oklch(50% 0.16 280 / 0.22);
+    box-shadow: 0 12px 30px oklch(28% 0.05 280 / 0.14);
+  }
+  .lab-dock-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    white-space: nowrap;
+  }
+  .lab-dock-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--gold);
+    box-shadow: 0 0 8px var(--gold);
+  }
+  .lab-dock-badge.is-flagship .lab-dock-dot {
+    background: oklch(68% 0.2 280);
+    box-shadow: 0 0 10px oklch(68% 0.2 280);
+  }
+  .lab-dock-cmd {
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid oklch(80% 0.14 95 / 0.35);
+    background: oklch(80% 0.14 95 / 0.12);
+    color: var(--gold);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .lab-dock-cmd:hover {
+    background: oklch(80% 0.14 95 / 0.22);
+  }
+  .lab-dock-switch {
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: oklch(60% 0.18 280 / 0.2);
+    border: 1px solid oklch(60% 0.18 280 / 0.38);
+    color: var(--text-primary);
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background 180ms ease, transform 180ms ease;
+  }
+  .lab-dock-switch:hover {
+    background: var(--accent);
+    color: #fff;
+    transform: translateY(-1px);
+  }
+  .lab-dock-back {
+    padding: 4px 8px;
+    color: var(--text-muted);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .lab-dock-back:hover {
+    color: var(--text-primary);
+  }
+  @media (max-width: 768px) {
+    .lab-dock {
+      left: 0.75rem;
+      bottom: 0.9rem;
+      padding: 5px 8px;
+      gap: 6px;
+      max-width: calc(100vw - 6.5rem);
+      overflow-x: auto;
+    }
+    .lab-dock-back,
+    .lab-cmd-foot-brand {
+      display: none;
+    }
+    .lab-index-preview {
+      display: none !important;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lab-nav-pill,
+    .lab-index-preview,
+    .pv-yueyi-hud::after,
+    .pv-yueyi-dot {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+</style>
+
+<script>
+  interface CmdItemData {
+    id: string;
+    group: string;
+    code: string;
+    icon: string;
+    title: string;
+    subtitle: string;
+    keywords: string;
+    href?: string;
+    action?: 'ai' | 'theme' | 'bg' | 'contact';
+  }
+
+  let activeAbort: AbortController | null = null;
+  let activeCleanup: (() => void) | null = null;
+  let pendingHeroMorph = false;
+
+  function teardownLabSuite() {
+    if (activeAbort) {
+      activeAbort.abort();
+      activeAbort = null;
+    }
+    if (activeCleanup) {
+      activeCleanup();
+      activeCleanup = null;
+    }
+  }
+
+  // 05. 跨页变形：若在实验品五点击了带图标的项目卡，在 swap 前为详情页 hero-icon 配对同名过渡
+  document.addEventListener('astro:before-swap', (event) => {
+    const swapEvent = event as Event & { newDocument?: Document };
+    const nextDoc = swapEvent.newDocument;
+    if (pendingHeroMorph && nextDoc) {
+      const targetIcon = nextDoc.querySelector<HTMLElement>('.hero-icon, .page-hero-icon');
+      if (targetIcon) {
+        targetIcon.style.viewTransitionName = 'lab-hero-icon';
+      } else {
+        document.querySelectorAll<HTMLElement>('[data-lab-morphing="1"]').forEach((el) => {
+          el.style.viewTransitionName = '';
+          delete el.dataset.labMorphing;
+        });
+      }
+    }
+    pendingHeroMorph = false;
+
+    const nextHasLab = nextDoc?.getElementById('labMotionRoot');
+    if (!nextHasLab) {
+      teardownLabSuite();
+      document.documentElement.removeAttribute('data-lab-suite');
+      nextDoc?.documentElement.removeAttribute('data-lab-suite');
+    }
+  });
+
+  function mountLabSuite() {
+    teardownLabSuite();
+
+    const root = document.getElementById('labMotionRoot');
+    if (!root) {
+      document.documentElement.removeAttribute('data-lab-suite');
+      return;
+    }
+
+    const mode = root.dataset.labMode === 'flagship' ? 'flagship' : 'curated';
+    document.documentElement.dataset.labSuite = mode;
+
+    const controller = new AbortController();
+    const { signal } = controller;
+    activeAbort = controller;
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const finePointer = window.matchMedia('(pointer: fine)').matches;
+    const cleanups: Array<() => void> = [];
+
+    // ─────────────────────────────────────────────
+    // 01A. 滑动胶囊导航 (Sliding Glass Nav Pill)
+    // ─────────────────────────────────────────────
+    const navLinks = document.getElementById('navLinks');
+    if (navLinks) {
+      let pill = navLinks.querySelector<HTMLElement>('.lab-nav-pill');
+      if (!pill) {
+        pill = document.createElement('span');
+        pill.className = 'lab-nav-pill';
+        pill.setAttribute('aria-hidden', 'true');
+        navLinks.prepend(pill);
+      }
+      const pillEl = pill;
+      const links = Array.from(navLinks.querySelectorAll<HTMLAnchorElement>('a'));
+
+      const movePillTo = (target: HTMLElement | null) => {
+        if (!target) {
+          pillEl.style.opacity = '0';
+          return;
+        }
+        pillEl.style.width = `${target.offsetWidth}px`;
+        pillEl.style.height = `${target.offsetHeight}px`;
+        pillEl.style.transform = `translate3d(${target.offsetLeft}px, ${target.offsetTop}px, 0)`;
+        pillEl.style.opacity = '1';
+      };
+
+      const getRestingLink = () =>
+        navLinks.querySelector<HTMLAnchorElement>('a[aria-current="page"]');
+
+      requestAnimationFrame(() => movePillTo(getRestingLink()));
+
+      links.forEach((link) => {
+        link.addEventListener('pointerenter', () => movePillTo(link), { signal });
+        link.addEventListener('focus', () => movePillTo(link), { signal });
+      });
+      navLinks.addEventListener('pointerleave', () => movePillTo(getRestingLink()), { signal });
+      navLinks.addEventListener(
+        'focusout',
+        (e) => {
+          if (!navLinks.contains((e as FocusEvent).relatedTarget as Node | null)) {
+            movePillTo(getRestingLink());
+          }
+        },
+        { signal },
+      );
+      window.addEventListener('resize', () => movePillTo(getRestingLink()), {
+        signal,
+        passive: true,
+      });
+      cleanups.push(() => pillEl.remove());
+    }
+
+    // ─────────────────────────────────────────────
+    // 01B. 物理磁吸按钮 (Magnetic Pull via CSS translate)
+    // ─────────────────────────────────────────────
+    if (finePointer && !reducedMotion) {
+      const magTargets = document.querySelectorAll<HTMLElement>(
+        '.hero-cta .btn, .contact-form-footer .btn, .hero-card-mark, #aiTriggerBtn, .cmd-trigger',
+      );
+      magTargets.forEach((el) => {
+        const strength = el.classList.contains('hero-card-mark') ? 0.34 : 0.24;
+        el.addEventListener(
+          'pointermove',
+          (e) => {
+            const r = el.getBoundingClientRect();
+            const dx = (e.clientX - (r.left + r.width / 2)) * strength;
+            const dy = (e.clientY - (r.top + r.height / 2)) * strength;
+            el.dataset.magActive = '1';
+            el.style.setProperty('--mag-x', `${dx.toFixed(2)}px`);
+            el.style.setProperty('--mag-y', `${dy.toFixed(2)}px`);
+          },
+          { signal },
+        );
+        const resetMag = () => {
+          delete el.dataset.magActive;
+          el.style.setProperty('--mag-x', '0px');
+          el.style.setProperty('--mag-y', '0px');
+        };
+        el.addEventListener('pointerleave', resetMag, { signal });
+        el.addEventListener('blur', resetMag, { signal });
+      });
+    }
+
+    // ─────────────────────────────────────────────
+    // 02. Bento 跨卡联动边框光晕 (Proximity Border Glow)
+    // ─────────────────────────────────────────────
+    if (finePointer) {
+      const groups: Array<{ wrap: string; card: string }> = [
+        { wrap: '.skills-bento', card: '.skill-bento-card' },
+        { wrap: '.honors-grid', card: '.honor-card' },
+        { wrap: '.about-stats', card: '.stat-card' },
+        { wrap: '.projects-grid', card: '.project-card-m' },
+        { wrap: '.contact-grid-vertical', card: '.contact-item' },
+      ];
+
+      groups.forEach(({ wrap, card }) => {
+        document.querySelectorAll<HTMLElement>(wrap).forEach((container) => {
+          const cards = Array.from(container.querySelectorAll<HTMLElement>(card));
+          if (!cards.length) return;
+
+          cards.forEach((c) => {
+            if (!c.querySelector('.lab-prox-border')) {
+              const border = document.createElement('span');
+              border.className = 'lab-prox-border';
+              border.setAttribute('aria-hidden', 'true');
+              c.appendChild(border);
+            }
+          });
+
+          container.addEventListener(
+            'pointermove',
+            (e) => {
+              cards.forEach((c) => {
+                const r = c.getBoundingClientRect();
+                c.style.setProperty('--px', `${(e.clientX - r.left).toFixed(1)}px`);
+                c.style.setProperty('--py', `${(e.clientY - r.top).toFixed(1)}px`);
+                c.style.setProperty('--prox-alpha', '1');
+              });
+            },
+            { signal },
+          );
+
+          container.addEventListener(
+            'pointerleave',
+            () => {
+              cards.forEach((c) => c.style.setProperty('--prox-alpha', '0'));
+            },
+            { signal },
+          );
+        });
+      });
+    }
+
+    // ─────────────────────────────────────────────
+    // 03. 索引列表「悬浮胶片预览窗」 (Floating Film Preview)
+    // ─────────────────────────────────────────────
+    const indexRows = Array.from(
+      document.querySelectorAll<HTMLAnchorElement>('.projects-index .project-row[data-preview-num]'),
+    );
+    if (finePointer && indexRows.length) {
+      let preview = document.getElementById('labIndexPreview');
+      if (!preview) {
+        preview = document.createElement('div');
+        preview.id = 'labIndexPreview';
+        preview.className = 'lab-index-preview';
+        preview.setAttribute('aria-hidden', 'true');
+        preview.innerHTML = `
+          <div class="lab-ip-head">
+            <span class="lab-ip-code">INDEX // 00</span>
+            <span class="lab-ip-holes"><i></i><i></i><i></i></span>
+          </div>
+          <div class="lab-ip-stage">
+            <img class="lab-ip-img" alt="" decoding="async" />
+            <span class="lab-ip-emoji"></span>
+          </div>
+          <div class="lab-ip-foot"></div>
+        `;
+        document.body.appendChild(preview);
+      }
+
+      const previewEl = preview;
+      const codeEl = previewEl.querySelector<HTMLElement>('.lab-ip-code')!;
+      const stageEl = previewEl.querySelector<HTMLElement>('.lab-ip-stage')!;
+      const imgEl = previewEl.querySelector<HTMLImageElement>('.lab-ip-img')!;
+      const emojiEl = previewEl.querySelector<HTMLElement>('.lab-ip-emoji')!;
+      const footEl = previewEl.querySelector<HTMLElement>('.lab-ip-foot')!;
+
+      let targetX = 0;
+      let targetY = 0;
+      let curX = 0;
+      let curY = 0;
+      let visible = false;
+      let rafId = 0;
+
+      const clampPosition = (clientX: number, clientY: number) => {
+        const w = 288;
+        const h = 236;
+        const pad = 16;
+        let nx = clientX + 24;
+        let ny = clientY - h * 0.5;
+        if (nx + w + pad > window.innerWidth) {
+          nx = clientX - w - 24;
+        }
+        ny = Math.max(pad, Math.min(window.innerHeight - h - pad, ny));
+        return { nx, ny };
+      };
+
+      const renderFrame = () => {
+        rafId = 0;
+        const dx = targetX - curX;
+        const dy = targetY - curY;
+        curX += dx * (reducedMotion ? 1 : 0.18);
+        curY += dy * (reducedMotion ? 1 : 0.18);
+        const tilt = reducedMotion ? 0 : Math.max(-4.5, Math.min(4.5, dx * 0.12));
+        previewEl.style.transform = `translate3d(${curX.toFixed(1)}px, ${curY.toFixed(1)}px, 0) rotate(${tilt.toFixed(2)}deg)`;
+
+        if (visible || Math.abs(dx) > 0.4 || Math.abs(dy) > 0.4) {
+          rafId = requestAnimationFrame(renderFrame);
+        }
+      };
+
+      const ensureLoop = () => {
+        if (!rafId) rafId = requestAnimationFrame(renderFrame);
+      };
+
+      indexRows.forEach((row) => {
+        row.addEventListener(
+          'pointerenter',
+          (e) => {
+            const num = row.dataset.previewNum || '00';
+            const cat = row.dataset.previewCat || 'INDEX';
+            const title = row.dataset.previewTitle || '';
+            const cover = row.dataset.previewCover || '';
+            const grad = row.dataset.previewGradient || '';
+            const emoji = row.dataset.previewEmoji || '✦';
+
+            codeEl.textContent = `INDEX // ${num} · ${cat}`;
+            footEl.textContent = title;
+            stageEl.style.background = grad;
+            emojiEl.textContent = emoji;
+
+            if (cover) {
+              imgEl.src = cover;
+              previewEl.dataset.fallback = cover.endsWith('.svg') ? '1' : '0';
+            } else {
+              imgEl.removeAttribute('src');
+              previewEl.dataset.fallback = '1';
+            }
+
+            const { nx, ny } = clampPosition(e.clientX, e.clientY);
+            if (!visible) {
+              curX = nx;
+              curY = ny;
+            }
+            targetX = nx;
+            targetY = ny;
+            visible = true;
+            previewEl.classList.add('is-visible');
+            ensureLoop();
+          },
+          { signal },
+        );
+
+        row.addEventListener(
+          'pointermove',
+          (e) => {
+            const { nx, ny } = clampPosition(e.clientX, e.clientY);
+            targetX = nx;
+            targetY = ny;
+            ensureLoop();
+          },
+          { signal },
+        );
+
+        row.addEventListener(
+          'pointerleave',
+          () => {
+            visible = false;
+            previewEl.classList.remove('is-visible');
+          },
+          { signal },
+        );
+      });
+
+      cleanups.push(() => {
+        if (rafId) cancelAnimationFrame(rafId);
+        previewEl.remove();
+      });
+    }
+
+    // ─────────────────────────────────────────────
+    // 04. 堆叠景深压暗 (Stacking Depth Brightness Dimming)
+    // ─────────────────────────────────────────────
+    const stackCards = Array.from(
+      document.querySelectorAll<HTMLElement>('.projects-stack .project-card'),
+    );
+    if (stackCards.length > 1 && !reducedMotion) {
+      let stackTicking = false;
+      const updateStackDim = () => {
+        stackTicking = false;
+        if (window.innerWidth <= 768) {
+          stackCards.forEach((c) => c.style.setProperty('--stack-dim', '0'));
+          return;
+        }
+        for (let i = 0; i < stackCards.length - 1; i++) {
+          const cur = stackCards[i];
+          const next = stackCards[i + 1];
+          const curRect = cur.getBoundingClientRect();
+          const nextRect = next.getBoundingClientRect();
+          const travel = Math.max(curRect.height * 0.85, 220);
+          const overlap = curRect.bottom - nextRect.top;
+          const ratio = Math.max(0, Math.min(1, overlap / travel));
+          cur.style.setProperty('--stack-dim', (ratio * 0.54).toFixed(3));
+        }
+        stackCards[stackCards.length - 1].style.setProperty('--stack-dim', '0');
+      };
+
+      updateStackDim();
+      window.addEventListener(
+        'scroll',
+        () => {
+          if (!stackTicking) {
+            stackTicking = true;
+            requestAnimationFrame(updateStackDim);
+          }
+        },
+        { signal, passive: true },
+      );
+      cleanups.push(() => {
+        stackCards.forEach((c) => c.style.removeProperty('--stack-dim'));
+      });
+    }
+
+    // ═══ 以下 05 & 06 仅在实验品五 (flagship) 激活 ═══
+    if (mode !== 'flagship') {
+      activeCleanup = () => cleanups.forEach((fn) => fn());
+      return;
+    }
+
+    // ─────────────────────────────────────────────
+    // 05. 共享元素跨页变形 2.0 (Emoji / Visual Badge Morph)
+    // ─────────────────────────────────────────────
+    const morphCards = document.querySelectorAll<HTMLElement>(
+      '.project-card, .project-card-m, .project-row, .featured-card',
+    );
+    morphCards.forEach((card) => {
+      card.addEventListener(
+        'click',
+        () => {
+          document.querySelectorAll<HTMLElement>('[data-lab-morphing="1"]').forEach((prev) => {
+            prev.style.viewTransitionName = '';
+            delete prev.dataset.labMorphing;
+          });
+          const iconEl = card.querySelector<HTMLElement>(
+            '.project-m-emoji, .project-visual-emoji, .project-row-icon',
+          );
+          if (iconEl) {
+            iconEl.style.viewTransitionName = 'lab-hero-icon';
+            iconEl.dataset.labMorphing = '1';
+            pendingHeroMorph = true;
+          } else {
+            pendingHeroMorph = false;
+          }
+        },
+        { signal },
+      );
+    });
+
+    // ─────────────────────────────────────────────
+    // 06A. 极客微解码入场 (Monospace Scramble Decode)
+    // ─────────────────────────────────────────────
+    if (!reducedMotion && 'IntersectionObserver' in window) {
+      const glyphs = '01/_#<>[]✦ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+      const decodeTargets = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '.skill-bento-code, .about-quote-tag, .contact-card-code, .band-rule-label, .pv-path',
+        ),
+      );
+
+      const decodeObserver = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            const el = entry.target as HTMLElement;
+            decodeObserver.unobserve(el);
+            if (el.dataset.labDecoded) return;
+            el.dataset.labDecoded = '1';
+
+            const original = el.dataset.origText || el.textContent || '';
+            el.dataset.origText = original;
+            el.setAttribute('aria-label', original);
+
+            const totalFrames = 9;
+            let frame = 0;
+            const timer = window.setInterval(() => {
+              frame++;
+              const locked = Math.floor((frame / totalFrames) * original.length);
+              let out = '';
+              for (let i = 0; i < original.length; i++) {
+                const ch = original[i];
+                if (i < locked || ch === ' ' || ch === '·' || ch === '/') {
+                  out += ch;
+                } else {
+                  out += glyphs[(i * 7 + frame * 3) % glyphs.length];
+                }
+              }
+              el.textContent = out;
+              if (frame >= totalFrames) {
+                window.clearInterval(timer);
+                el.textContent = original;
+              }
+            }, 30);
+          });
+        },
+        { threshold: 0.35 },
+      );
+
+      decodeTargets.forEach((el) => decodeObserver.observe(el));
+      cleanups.push(() => decodeObserver.disconnect());
+    }
+
+    // ─────────────────────────────────────────────
+    // 06B. 全局 Ctrl+K / ⌘K 命令面板 (Command Palette)
+    // ─────────────────────────────────────────────
+    const backdrop = document.getElementById('labCmdBackdrop');
+    const input = document.getElementById('labCmdInput') as HTMLInputElement | null;
+    const listEl = document.getElementById('labCmdList');
+    const rawJson = root.dataset.cmdItems;
+
+    if (backdrop && input && listEl && rawJson) {
+      let allItems: CmdItemData[] = [];
+      try {
+        allItems = JSON.parse(rawJson) as CmdItemData[];
+      } catch {
+        allItems = [];
+      }
+
+      let filtered: CmdItemData[] = [...allItems];
+      let activeIndex = 0;
+      let lastFocused: HTMLElement | null = null;
+
+      const navigateSpa = (href: string) => {
+        const a = document.createElement('a');
+        a.href = href;
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      };
+
+      const closePalette = () => {
+        if (!backdrop.classList.contains('open')) return;
+        backdrop.classList.remove('open');
+        backdrop.setAttribute('aria-hidden', 'true');
+        document.body.style.overflow = '';
+        if (lastFocused && typeof lastFocused.focus === 'function') {
+          lastFocused.focus();
+          lastFocused = null;
+        }
+      };
+
+      const executeItem = (item: CmdItemData | undefined) => {
+        if (!item) return;
+        closePalette();
+        if (item.action === 'ai') {
+          document.getElementById('aiTriggerBtn')?.click();
+          return;
+        }
+        if (item.action === 'theme') {
+          document.querySelector<HTMLButtonElement>('[data-theme-toggle]')?.click();
+          return;
+        }
+        if (item.action === 'bg') {
+          document.getElementById('bgToggle')?.click();
+          return;
+        }
+        if (item.action === 'contact') {
+          document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' });
+          window.setTimeout(() => {
+            document.getElementById('contactName')?.focus();
+          }, 420);
+          return;
+        }
+        if (item.href) {
+          if (item.href.startsWith('#')) {
+            document.querySelector(item.href)?.scrollIntoView({ behavior: 'smooth' });
+          } else {
+            navigateSpa(item.href);
+          }
+        }
+      };
+
+      const escapeHtml = (str: string) =>
+        str
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+
+      const renderList = () => {
+        if (!filtered.length) {
+          listEl.innerHTML = `<div class="lab-cmd-empty">未找到匹配的指令或项目，试试搜索 “月忆”、“爬虫”、“408” 或 “AI”</div>`;
+          return;
+        }
+
+        let html = '';
+        let currentGroup = '';
+        filtered.forEach((item, idx) => {
+          if (item.group !== currentGroup) {
+            currentGroup = item.group;
+            html += `<div class="lab-cmd-group">${escapeHtml(currentGroup)}</div>`;
+          }
+          html += `
+            <button
+              type="button"
+              class="lab-cmd-item${idx === activeIndex ? ' is-active' : ''}"
+              role="option"
+              aria-selected="${idx === activeIndex ? 'true' : 'false'}"
+              data-cmd-idx="${idx}"
+            >
+              <span class="lab-cmd-icon" aria-hidden="true">${escapeHtml(item.icon)}</span>
+              <span class="lab-cmd-main">
+                <span class="lab-cmd-title">${escapeHtml(item.title)}</span>
+                <span class="lab-cmd-sub">${escapeHtml(item.subtitle)}</span>
+              </span>
+              <span class="lab-cmd-code">${escapeHtml(item.code)}</span>
+            </button>
+          `;
+        });
+        listEl.innerHTML = html;
+
+        const activeBtn = listEl.querySelector<HTMLElement>('.lab-cmd-item.is-active');
+        activeBtn?.scrollIntoView({ block: 'nearest' });
+      };
+
+      const applyFilter = (query: string) => {
+        const tokens = query
+          .trim()
+          .toLowerCase()
+          .split(/\s+/)
+          .filter(Boolean);
+        if (!tokens.length) {
+          filtered = [...allItems];
+        } else {
+          filtered = allItems.filter((item) => {
+            const hay = `${item.code} ${item.title} ${item.subtitle} ${item.keywords}`.toLowerCase();
+            return tokens.every((t) => hay.includes(t));
+          });
+        }
+        activeIndex = 0;
+        renderList();
+      };
+
+      const openPalette = () => {
+        if (backdrop.classList.contains('open')) return;
+        lastFocused = document.activeElement as HTMLElement | null;
+        backdrop.classList.add('open');
+        backdrop.setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+        input.value = '';
+        applyFilter('');
+        requestAnimationFrame(() => input.focus());
+      };
+
+      document.getElementById('cmdTrigger')?.addEventListener('click', openPalette, { signal });
+      document.querySelectorAll<HTMLElement>('[data-open-cmd]').forEach((btn) => {
+        btn.addEventListener('click', openPalette, { signal });
+      });
+
+      backdrop.addEventListener(
+        'click',
+        (e) => {
+          if (e.target === backdrop) closePalette();
+        },
+        { signal },
+      );
+
+      input.addEventListener('input', () => applyFilter(input.value), { signal });
+
+      listEl.addEventListener(
+        'mousemove',
+        (e) => {
+          const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-cmd-idx]');
+          if (!btn) return;
+          const idx = Number(btn.dataset.cmdIdx);
+          if (!Number.isNaN(idx) && idx !== activeIndex) {
+            activeIndex = idx;
+            listEl.querySelectorAll<HTMLElement>('.lab-cmd-item').forEach((el, i) => {
+              const on = i === activeIndex;
+              el.classList.toggle('is-active', on);
+              el.setAttribute('aria-selected', on ? 'true' : 'false');
+            });
+          }
+        },
+        { signal },
+      );
+
+      listEl.addEventListener(
+        'click',
+        (e) => {
+          const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-cmd-idx]');
+          if (!btn) return;
+          const idx = Number(btn.dataset.cmdIdx);
+          if (!Number.isNaN(idx)) executeItem(filtered[idx]);
+        },
+        { signal },
+      );
+
+      window.addEventListener(
+        'keydown',
+        (e) => {
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+            e.preventDefault();
+            if (backdrop.classList.contains('open')) closePalette();
+            else openPalette();
+            return;
+          }
+          if (!backdrop.classList.contains('open')) return;
+
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            closePalette();
+          } else if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            if (filtered.length) {
+              activeIndex = (activeIndex + 1) % filtered.length;
+              renderList();
+            }
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (filtered.length) {
+              activeIndex = (activeIndex - 1 + filtered.length) % filtered.length;
+              renderList();
+            }
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            executeItem(filtered[activeIndex]);
+          }
+        },
+        { signal },
+      );
+
+      cleanups.push(closePalette);
+    }
+
+    activeCleanup = () => cleanups.forEach((fn) => fn());
+  }
+
+  document.addEventListener('astro:page-load', mountLabSuite);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', mountLabSuite, { once: true });
+  } else {
+    mountLabSuite();
+  }
+</script>

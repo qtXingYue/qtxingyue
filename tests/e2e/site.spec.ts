@@ -217,3 +217,65 @@ test('404 页面具备 noindex 标记与导航壳层', async ({ page }) => {
   await expect(page.locator('#siteHeader')).toBeVisible();
   await expect(page.locator('.not-found-actions a[href="/"]')).toBeVisible();
 });
+
+test('正式首页已启用满配动效 (01–06) 与 Ctrl+K 面板，不展示实验对比坞，且跨页自动卸载', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-lab-suite', 'flagship');
+  await expect(page.locator('#cmdTrigger')).toBeVisible();
+  await expect(page.locator('#labDock')).toHaveCount(0);
+  await expect(page.locator('#navLinks .lab-nav-pill')).toHaveCount(1);
+  await expect(page.locator('#p-15 .pv-yueyi-hud')).toContainText('ZERO UPLOAD');
+
+  await page.keyboard.press('Control+k');
+  const backdrop = page.locator('#labCmdBackdrop');
+  await expect(backdrop).toHaveClass(/open/);
+  await page.locator('#labCmdInput').fill('月忆');
+  await expect(page.locator('#labCmdList .lab-cmd-item')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(backdrop).not.toHaveClass(/open/);
+
+  // SPA 跳转到博客页后，首页动效套件状态自动卸载
+  await page.locator('.nav-links a[href="/blog.html"]').click();
+  await expect(page).toHaveURL(/\/blog\.html/);
+  await expect(page.locator('html')).not.toHaveAttribute('data-lab-suite', /.+/);
+  await expect(page.locator('#labIndexPreview')).toHaveCount(0);
+
+  await page.goto('/lab.html');
+  await expect(page.locator('.lab-card')).toHaveCount(5);
+  await expect(page.locator('a.lab-card[href="/lab/exp-04-editorial.html"]')).toBeVisible();
+  await expect(page.locator('a.lab-card[href="/lab/exp-05-flagship.html"]')).toBeVisible();
+});
+
+test('实验品四 (01–04 精选高定版) 正常挂载胶囊导航、跨卡光晕、胶片预览与月忆 HUD', async ({ page }) => {
+  await page.goto('/lab/exp-04-editorial.html');
+  await expect(page.locator('html')).toHaveAttribute('data-lab-suite', 'curated');
+  await expect(page.locator('#labDock')).toBeVisible();
+  await expect(page.locator('#navLinks .lab-nav-pill')).toHaveCount(1);
+  await expect(page.locator('.skill-bento-card .lab-prox-border').first()).toHaveCount(1);
+  await expect(page.locator('#p-15 .pv-yueyi-hud')).toContainText('WinRT');
+  await expect(page.locator('#cmdTrigger')).toHaveCount(0);
+
+  const indexRow = page.locator('.projects-index .project-row').first();
+  await indexRow.scrollIntoViewIfNeeded();
+  await indexRow.hover();
+  await expect(page.locator('#labIndexPreview')).toHaveClass(/is-visible/);
+});
+
+test('实验品五 (01–06 满配旗舰版) 保留实验对比坞并支持 Ctrl+K 命令面板检索', async ({ page }) => {
+  await page.goto('/lab/exp-05-flagship.html');
+  await expect(page.locator('html')).toHaveAttribute('data-lab-suite', 'flagship');
+  await expect(page.locator('#labDock')).toBeVisible();
+  await expect(page.locator('#cmdTrigger')).toBeVisible();
+  await expect(page.locator('#p-15 .pv-yueyi-hud')).toContainText('ZERO UPLOAD');
+
+  await page.keyboard.press('Control+k');
+  const backdrop = page.locator('#labCmdBackdrop');
+  await expect(backdrop).toHaveClass(/open/);
+
+  await page.locator('#labCmdInput').fill('月忆');
+  await expect(page.locator('#labCmdList .lab-cmd-item')).toHaveCount(1);
+  await expect(page.locator('#labCmdList .lab-cmd-title')).toContainText('月忆');
+
+  await page.keyboard.press('Escape');
+  await expect(backdrop).not.toHaveClass(/open/);
+});

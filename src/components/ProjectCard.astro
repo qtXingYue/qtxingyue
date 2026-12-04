@@ -4,10 +4,22 @@ import type { Project } from '../data/projects';
 interface Props {
   project: Project;
   index?: number;
+  enableYueyiHud?: boolean;
+  enableSharedBadge?: boolean;
 }
-const { project: p, index: i = 0 } = Astro.props;
+const {
+  project: p,
+  index: i = 0,
+  enableYueyiHud = false,
+  enableSharedBadge = false,
+} = Astro.props;
 const isRpa = p.num === '03';
 const isAndroid = p.num === '04';
+const isYueyi = p.num === '15';
+const slug = p.link ? p.link.href.split('/').pop() : undefined;
+const linkHref = p.link
+  ? (p.link.href.startsWith('/') || p.link.href.startsWith('http') ? p.link.href : `/${p.link.href}`)
+  : undefined;
 ---
 <article
   class="project-card"
@@ -20,7 +32,7 @@ const isAndroid = p.num === '04';
   data-pp-name={p.title}
 >
   <div class="project-card-inner">
-    <div class="project-visual" style={`background:${p.gradient}`}>
+    <div class="project-visual" style={`background:${p.gradient}`} data-proj-emoji={p.emoji}>
       <div class="project-visual-bar" aria-hidden="true">
         <span class="pv-dots"><i></i><i></i><i></i></span>
         <span class="pv-path">qtxingyue://projects/{p.num}-{p.accent}</span>
@@ -70,13 +82,29 @@ const isAndroid = p.num === '04';
         <span class="project-visual-emoji" aria-hidden="true">{p.emoji}</span>
       )}
 
+      {enableYueyiHud && isYueyi && (
+        <div class="pv-yueyi-hud" aria-hidden="true">
+          <span class="pv-yueyi-dot"></span>
+          <span class="pv-yueyi-pipeline">
+            <b>Alt+Shift+S</b> 截屏
+            <i>▸</i>
+            <b>WinRT</b> 离线 OCR
+            <i>▸</i>
+            <b>SQLite</b> 归档
+          </span>
+          <span class="pv-yueyi-badge">✓ ZERO UPLOAD</span>
+        </div>
+      )}
+
       <span class="project-visual-tint" aria-hidden="true"></span>
     </div>
     <div class="project-card-body">
       <span class="project-watermark" aria-hidden="true">{p.num}</span>
-      <p class="project-number">{p.num} / {p.category}</p>
+      <p class="project-number">
+        <span transition:name={enableSharedBadge && slug ? `pn-${slug}` : undefined}>{p.num}</span> / {p.category}
+      </p>
       <!-- 共享元素:标题与详情页 h1 同名,ClientRouter 导航时做 morph -->
-      <h3 class="project-title" transition:name={p.link ? `pt-${p.link.href.split('/').pop()}` : undefined}>{p.title}</h3>
+      <h3 class="project-title" transition:name={slug ? `pt-${slug}` : undefined}>{p.title}</h3>
       {p.highlight && (
         <p class="project-highlight">
           <b class="project-highlight-value">{p.highlight.value}</b>
@@ -90,7 +118,7 @@ const isAndroid = p.num === '04';
       <div class="project-tech">
         {p.tech.map(t => <span class="skill-tag">{t}</span>)}
       </div>
-      {p.link && <a class="project-link" href={p.link.href}>{p.link.label}</a>}
+      {p.link && linkHref && <a class="project-link" href={linkHref}>{p.link.label}</a>}
     </div>
   </div>
 </article>

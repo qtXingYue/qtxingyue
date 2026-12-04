@@ -591,7 +591,7 @@ a:hover { color: var(--gold); }
     </a>
     {current && (
       <div class="header-crumbs">
-        <span class="crumb-num">{current.num}</span>
+        <span class="crumb-num" transition:name={`pn-${slug}`}>{current.num}</span>
         <span class="crumb-title">{current.title}</span>
       </div>
     )}

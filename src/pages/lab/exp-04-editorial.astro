@@ -1,5 +1,5 @@
 ---
-// 实验品四：Obsidian Cyber-Editorial 黑金杂志高定版独立预览页
+// 实验品四：Obsidian 克制精选高定版（实装 01 + 02 + 03 + 04 动效升级）
 import Base from '../../layouts/Base.astro';
 import Header from '../../components/Header.astro';
 import Hero from '../../components/Hero.astro';
@@ -13,24 +13,26 @@ import Footer from '../../components/Footer.astro';
 import BackToTop from '../../components/BackToTop.astro';
 import VideoBg from '../../components/VideoBg.astro';
 import ClickFx from '../../components/ClickFx.astro';
+import LabMotionSuite from '../../components/lab/LabMotionSuite.astro';
 ---
 <Base
-  title="实验品四 · Obsidian 黑金高定版 — QT新月实验室"
-  description="QT新月作品集 Obsidian Cyber-Editorial 暗色新拟态杂志风 UI 升级实验版。"
+  title="实验品四 · Obsidian 克制精选动效版 (01–04) — QT新月实验室"
+  description="QT新月作品集实验室四号原型：滑动胶囊导航与物理磁吸按钮、Bento 跨卡联动边框光晕、索引悬浮胶片预览窗、特写堆叠景深压暗与月忆实时遥测 HUD。"
   canonical="https://qtxingyue.me/lab/exp-04-editorial.html"
 >
   <div class="scroll-progress" id="scrollProgress"></div>
   <div class="noise-overlay" aria-hidden="true"></div>
   <VideoBg />
-  <Header />
+  <Header localAnchors={true} />
   <Hero />
   <About />
   <Skills />
   <Honors />
-  <Projects />
+  <Projects labMode="curated" />
   <Experience />
   <Contact />
   <Footer />
   <BackToTop />
   <ClickFx />
+  <LabMotionSuite mode="curated" />
 </Base>

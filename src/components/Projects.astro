@@ -3,6 +3,16 @@ import ProjectCard from './ProjectCard.astro';
 import ProjectCardMedium from './ProjectCardMedium.astro';
 import ProjectRow from './ProjectRow.astro';
 import { featured, projectsFeature, projectsDepth, projectsIndex } from '../data/projects';
+
+interface Props {
+  labMode?: 'curated' | 'flagship';
+}
+const { labMode } = Astro.props;
+const enableYueyiHud = Boolean(labMode);
+const enablePreview = Boolean(labMode);
+const enableSharedBadge = labMode === 'flagship';
+const featuredSlug = featured.href.split('/').pop();
+const featuredHref = featured.href.startsWith('/') ? featured.href : `/${featured.href}`;
 ---
 <section class="section" id="projects">
   <div class="container">
@@ -26,14 +36,16 @@ import { featured, projectsFeature, projectsDepth, projectsIndex } from '../data
       <span class="project-progress-dots" id="projectProgressDots"></span>
     </aside>
 
-    <a href={featured.href} class="featured-card reveal">
+    <a href={featuredHref} class="featured-card reveal" data-proj-emoji={featured.emoji}>
       <div class="featured-card-inner">
         <div class="featured-card-media" aria-hidden="true">
           <img src={featured.cover} alt="" loading="lazy" decoding="async" width="880" height="550" />
         </div>
         <div class="featured-card-body">
-          <p class="featured-card-label">{featured.label}</p>
-          <h3 class="featured-card-title" transition:name={`pt-${featured.href.split('/').pop()}`}>{featured.title} <span>{featured.titleSub}</span></h3>
+          <p class="featured-card-label">
+            COVER STORY · <span transition:name={enableSharedBadge && featuredSlug ? `pn-${featuredSlug}` : undefined}>00</span>
+          </p>
+          <h3 class="featured-card-title" transition:name={`pt-${featuredSlug}`}>{featured.title} <span>{featured.titleSub}</span></h3>
           <p class="featured-card-desc">{featured.desc}</p>
           <div class="featured-card-tags">
             {featured.tags.map(t => (
@@ -46,7 +58,14 @@ import { featured, projectsFeature, projectsDepth, projectsIndex } from '../data
     </a>
 
     <div class="projects-stack projects-stack--feature">
-      {projectsFeature.map((p, i) => <ProjectCard project={p} index={i} />)}
+      {projectsFeature.map((p, i) => (
+        <ProjectCard
+          project={p}
+          index={i}
+          enableYueyiHud={enableYueyiHud}
+          enableSharedBadge={enableSharedBadge}
+        />
+      ))}
     </div>
   </div>
 </section>
@@ -58,7 +77,13 @@ import { featured, projectsFeature, projectsDepth, projectsIndex } from '../data
       <span class="band-count">06</span>
     </div>
     <div class="projects-grid">
-      {projectsDepth.map((p, i) => <ProjectCardMedium project={p} index={i} />)}
+      {projectsDepth.map((p, i) => (
+        <ProjectCardMedium
+          project={p}
+          index={i}
+          enableSharedBadge={enableSharedBadge}
+        />
+      ))}
     </div>
 
     <div class="band-rule reveal" id="bandIndex" data-pp data-pp-type="索引" data-pp-name="5 则实验小品">
@@ -66,7 +91,14 @@ import { featured, projectsFeature, projectsDepth, projectsIndex } from '../data
       <span class="band-count">05</span>
     </div>
     <ul class="projects-index">
-      {projectsIndex.map((p, i) => <ProjectRow project={p} index={i} />)}
+      {projectsIndex.map((p, i) => (
+        <ProjectRow
+          project={p}
+          index={i}
+          enablePreview={enablePreview}
+          enableSharedBadge={enableSharedBadge}
+        />
+      ))}
     </ul>
   </div>
 </section>

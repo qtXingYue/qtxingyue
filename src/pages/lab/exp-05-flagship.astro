@@ -1,0 +1,38 @@
+---
+// 实验品五：Obsidian 满配旗舰极客版（01 ~ 06 全量动效与交互升级实装）
+import Base from '../../layouts/Base.astro';
+import Header from '../../components/Header.astro';
+import Hero from '../../components/Hero.astro';
+import About from '../../components/About.astro';
+import Skills from '../../components/Skills.astro';
+import Honors from '../../components/Honors.astro';
+import Projects from '../../components/Projects.astro';
+import Experience from '../../components/Experience.astro';
+import Contact from '../../components/Contact.astro';
+import Footer from '../../components/Footer.astro';
+import BackToTop from '../../components/BackToTop.astro';
+import VideoBg from '../../components/VideoBg.astro';
+import ClickFx from '../../components/ClickFx.astro';
+import LabMotionSuite from '../../components/lab/LabMotionSuite.astro';
+---
+<Base
+  title="实验品五 · Obsidian 满配极客旗舰版 (01–06) — QT新月实验室"
+  description="QT新月作品集实验室五号满配原型：在精选动效 01–04 基础上，全量实装共享元素跨页变形 2.0、等宽代码微解码入场与 Ctrl+K / ⌘K 全局命令面板。"
+  canonical="https://qtxingyue.me/lab/exp-05-flagship.html"
+>
+  <div class="scroll-progress" id="scrollProgress"></div>
+  <div class="noise-overlay" aria-hidden="true"></div>
+  <VideoBg />
+  <Header localAnchors={true} showCmdTrigger={true} />
+  <Hero />
+  <About />
+  <Skills />
+  <Honors />
+  <Projects labMode="flagship" />
+  <Experience />
+  <Contact />
+  <Footer />
+  <BackToTop />
+  <ClickFx />
+  <LabMotionSuite mode="flagship" />
+</Base>

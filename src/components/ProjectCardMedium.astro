@@ -4,27 +4,34 @@ import type { Project } from '../data/projects';
 interface Props {
   project: Project;
   index?: number;
+  enableSharedBadge?: boolean;
 }
-const { project: p, index = 0 } = Astro.props;
+const { project: p, index = 0, enableSharedBadge = false } = Astro.props;
 
 // 示意性 SVG 封面裁成 2:1 会变成一条色带,不如直接用 emoji + 渐变(真实截图才铺满)
 const useEmoji = !p.cover || p.cover.endsWith('.svg');
+const slug = p.link ? p.link.href.split('/').pop() : undefined;
+const linkHref = p.link
+  ? (p.link.href.startsWith('/') || p.link.href.startsWith('http') ? p.link.href : `/${p.link.href}`)
+  : undefined;
 ---
 <a
   class={`project-card-m reveal ${p.bentoWide ? 'bento-wide' : ''}`}
-  href={p.link?.href}
+  href={linkHref}
   data-accent={p.accent}
   data-reveal-delay={index * 70}
 >
-  <div class="project-m-visual" style={`background:${p.gradient}`}>
+  <div class="project-m-visual" style={`background:${p.gradient}`} data-proj-emoji={p.emoji}>
     {useEmoji
       ? <span class="project-m-emoji" aria-hidden="true">{p.emoji}</span>
       : <img src={p.cover} alt="" loading="lazy" decoding="async" width="880" height="440" />}
     <span class="project-visual-tint" aria-hidden="true"></span>
   </div>
   <div class="project-m-body">
-    <p class="project-m-num">{p.num} · {p.category}</p>
-    <h3 class="project-m-title" transition:name={p.link ? `pt-${p.link.href.split('/').pop()}` : undefined}>{p.title}</h3>
+    <p class="project-m-num">
+      <span transition:name={enableSharedBadge && slug ? `pn-${slug}` : undefined}>{p.num}</span> · {p.category}
+    </p>
+    <h3 class="project-m-title" transition:name={slug ? `pt-${slug}` : undefined}>{p.title}</h3>
     <p class="project-m-desc">{p.desc}</p>
     <ul class="project-m-metrics">
       {p.metrics.slice(0, 2).map(m => <li>{m}</li>)}

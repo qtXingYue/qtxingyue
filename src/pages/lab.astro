@@ -7,7 +7,17 @@ import BackToTop from '../components/BackToTop.astro';
 import VideoBg from '../components/VideoBg.astro';
 import ClickFx from '../components/ClickFx.astro';
 
-const experiments = [
+interface ExperimentEntry {
+  no: string;
+  title: string;
+  desc: string;
+  tags: string[];
+  thumb: string;
+  href: string;
+  wide?: boolean;
+}
+
+const experiments: ExperimentEntry[] = [
   {
     no: '实验品一',
     title: '动效旗舰',
@@ -34,15 +44,28 @@ const experiments = [
   },
   {
     no: '实验品四 · NEW',
-    title: 'Obsidian 黑金高定重构',
-    desc: '针对主站视觉的杂志化精修实验：非对称暗角遮罩、凝脂白金主标题、东方黑金印章、2×2 极客技能舱、香槟金荣誉勋章墙与极客终端项目卡。',
-    tags: ['黑金杂志风', '2×2 技能舱', '勋章矩阵', '全域聚光灯'],
+    title: 'Obsidian 精选高定动效版 (01–04)',
+    desc: '克制精选路线：实装滑动胶囊导航 + 物理磁吸按钮、Bento 跨卡联动边框光晕、索引列表悬浮胶片预览窗、特写堆叠景深压暗与 15 号「月忆」实时遥测 HUD。',
+    tags: ['01 胶囊磁吸', '02 跨卡光晕', '03 胶片预览', '04 堆叠景深 & HUD'],
     thumb: '/projects/covers/00-featured.webp',
     href: '/lab/exp-04-editorial.html'
+  },
+  {
+    no: '实验品五 · NEW',
+    title: 'Obsidian 满配极客旗舰版 (01–06 全量)',
+    desc: '在实验品四（01–04）全部动效之上，进一步实装共享元素跨页变形 2.0（编号徽章 + 标题 + 图标多维弹簧过渡）、等宽代码微解码入场，以及支持一键检索 16 个项目、5 部教程与快捷切主题/唤醒 AI 的 Ctrl+K（⌘K）黑金命令面板。',
+    tags: ['01–04 全含', '05 跨页变形 2.0', '06 微解码入场', 'Ctrl+K 命令面板'],
+    thumb: '/projects/covers/15-yueyi.webp',
+    href: '/lab/exp-05-flagship.html',
+    wide: true
   }
 ];
 ---
-<Base title="实验室 — QT新月 | 视觉与交互实验">
+<Base
+  title="实验室 — QT新月 | 视觉与交互实验"
+  description="QT新月作品集视觉与交互实验室：陈列粒子动效、Bento 聚光灯、字符解密，以及最新 01–06 高定 UI 动效对比原型（实验品四 & 实验品五）。"
+  canonical="https://qtxingyue.me/lab.html"
+>
   <div class="scroll-progress" id="scrollProgress"></div>
   <div class="noise-overlay" aria-hidden="true"></div>
   <VideoBg />
@@ -54,8 +77,8 @@ const experiments = [
       <h2 class="section-title reveal">实验室</h2>
       <div class="section-divider reveal"></div>
       <p class="lab-intro reveal">
-        这里陈列没有进入主站的视觉与交互实验——每一件都是完整可玩的原型。
-        风格会互相冲突,想法不一定成熟,但都动手做出来了。
+        这里陈列尚未合入正式首页的视觉与交互实验——每一件都是完整可玩的原型。
+        新上线的<strong>实验品四（01–04 精选版）</strong>与<strong>实验品五（01–06 满配版）</strong>支持左下角一键互切对比。
       </p>
     </div>
   </section>
@@ -64,7 +87,7 @@ const experiments = [
     <div class="container">
       <div class="lab-grid">
         {experiments.map(e => (
-          <a class="lab-card reveal" href={e.href} target="_blank" rel="noopener">
+          <a class={`lab-card reveal${e.wide ? ' lab-card--wide' : ''}`} href={e.href} target="_blank" rel="noopener">
             <div class="lab-card-media">
               <img src={e.thumb} alt={`${e.no} ${e.title} 预览`} loading="lazy" decoding="async" width="880" height="550" />
               <span class="lab-card-open">打开体验 ↗</span>
@@ -91,10 +114,11 @@ const experiments = [
 <style>
   .lab-hero { padding-bottom: 0; }
   .lab-intro {
-    max-width: 560px; color: var(--text-secondary);
+    max-width: 600px; color: var(--text-secondary);
     font-size: var(--text-base); line-height: 1.9;
     margin-top: calc(-1 * var(--space-md));
   }
+  .lab-intro strong { color: var(--gold); font-weight: 600; }
   .lab-list { padding-top: var(--space-2xl); }
   .lab-grid {
     display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-lg);
@@ -106,10 +130,30 @@ const experiments = [
     color: inherit; text-decoration: none;
     transition: transform 350ms var(--ease-out-expo), border-color 300ms, box-shadow 350ms;
   }
+  .lab-card--wide {
+    grid-column: span 2;
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    border-color: oklch(80% 0.14 95 / 0.28);
+  }
+  .lab-card--wide .lab-card-media {
+    border-bottom: none;
+    border-right: 1px solid var(--border);
+    height: 100%;
+  }
+  .lab-card--wide .lab-card-body {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
   a.lab-card:hover {
     transform: translateY(-4px);
     border-color: oklch(60% 0.18 280 / 0.45);
     box-shadow: 0 24px 60px oklch(0% 0 0 / 0.35), 0 0 0 1px oklch(60% 0.18 280 / 0.2);
+  }
+  a.lab-card--wide:hover {
+    border-color: oklch(80% 0.14 95 / 0.55);
+    box-shadow: 0 24px 64px oklch(0% 0 0 / 0.4), 0 0 28px oklch(80% 0.14 95 / 0.16);
   }
   .lab-card-media {
     position: relative; aspect-ratio: 16 / 10; overflow: hidden;
@@ -145,5 +189,14 @@ const experiments = [
   .lab-card-tags { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
   @media (max-width: 768px) {
     .lab-grid { grid-template-columns: 1fr; }
+    .lab-card--wide {
+      grid-column: span 1;
+      display: flex;
+      flex-direction: column;
+    }
+    .lab-card--wide .lab-card-media {
+      border-right: none;
+      border-bottom: 1px solid var(--border);
+    }
   }
 </style>
