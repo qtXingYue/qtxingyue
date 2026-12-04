@@ -279,3 +279,39 @@ test('实验品五 (01–06 满配旗舰版) 保留实验对比坞并支持 Ctrl
   await page.keyboard.press('Escape');
   await expect(backdrop).not.toHaveClass(/open/);
 });
+
+test('手机端视口 (390x844) 下特写项目卡片顺序排列，绝不 sticky 重叠或 3D 透视变暗', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+
+  const cards = page.locator('.projects-stack--feature .project-card');
+  await expect(cards).toHaveCount(4);
+
+  // 滚动至特写项目区，验证渲染样式与垂直流式布局无重叠
+  await cards.first().scrollIntoViewIfNeeded();
+  await page.mouse.wheel(0, 600);
+  await page.waitForTimeout(150);
+
+  const metrics = await cards.evaluateAll((els) =>
+    els.map((el) => {
+      const style = getComputedStyle(el);
+      const rect = el.getBoundingClientRect();
+      return {
+        position: style.position,
+        transformStyle: style.transformStyle,
+        filter: style.filter,
+        top: rect.top,
+        bottom: rect.bottom,
+      };
+    }),
+  );
+
+  for (let i = 0; i < metrics.length; i++) {
+    expect(metrics[i].position).toBe('relative');
+    expect(metrics[i].transformStyle).toBe('flat');
+    expect(metrics[i].filter).toBe('none');
+    if (i > 0) {
+      expect(metrics[i].top).toBeGreaterThanOrEqual(metrics[i - 1].bottom - 1);
+    }
+  }
+});

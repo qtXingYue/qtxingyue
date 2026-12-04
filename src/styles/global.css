@@ -800,7 +800,7 @@ a:hover { color: var(--gold); }
 
 /* ── 特写级大卡（.projects-stack 里只剩这三张，采用 Star Border 专属流光边框 + Sticky 滚动堆叠）── */
 .projects-stack .project-card {
-  position: sticky !important;
+  position: sticky;
   display: block !important;
   border-radius: 24px;
   overflow: hidden;
@@ -1487,6 +1487,51 @@ html:not(.theme-transitioning)::view-transition-new(root) {
   border-color: var(--project-accent, var(--accent));
   background: color-mix(in oklab, var(--project-accent, var(--accent)) 14%, transparent);
   color: var(--project-accent, var(--accent));
+}
+@media (max-width: 768px), (prefers-reduced-motion: reduce) {
+  .projects-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-lg);
+    padding-bottom: var(--space-2xl);
+    isolation: auto;
+  }
+  .projects-stack--feature { padding-bottom: var(--space-2xl); }
+  .projects-stack--feature::after { display: none; }
+  .projects-stack .project-card {
+    position: relative !important;
+    top: auto !important;
+    z-index: auto !important;
+    transform: none !important;
+    transform-style: flat !important;
+    backface-visibility: visible !important;
+    will-change: auto !important;
+    filter: none !important;
+    opacity: 1 !important;
+    box-shadow: 0 12px 32px oklch(0% 0 0 / 0.28) !important;
+  }
+  .projects-stack .project-card::before,
+  .featured-card::before {
+    animation: none !important;
+    inset: 0 !important;
+    background: linear-gradient(
+      135deg,
+      color-mix(in oklab, var(--beam-color, var(--project-accent, var(--accent))) 48%, transparent),
+      oklch(100% 0 0 / 0.08) 45%,
+      color-mix(in oklab, var(--gold) 28%, transparent)
+    ) !important;
+  }
+  .projects-stack .project-card-inner::after {
+    display: none !important;
+  }
+  .projects-stack .project-card:not(.is-current) .project-visual,
+  .projects-stack .project-card:not(.is-current) .project-title,
+  .projects-stack .project-card:not(.is-current) .project-desc,
+  .projects-stack .project-card:not(.is-current) .project-metrics,
+  .projects-stack .project-card:not(.is-current) .project-tech,
+  .projects-stack .project-card:not(.is-current) .project-link {
+    opacity: 1 !important;
+  }
 }
 
 /* ═══ PROJECT PROGRESS WIDGET ═══ */

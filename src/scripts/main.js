@@ -339,10 +339,11 @@ function initStacking() {
   const shouldStack = getShouldStack();
 
   if (!shouldStack) {
-    stackCards.forEach((card, i) => {
+    stackCards.forEach((card) => {
       card.style.top = '';
-      card.style.zIndex = `${i + 1}`;
+      card.style.zIndex = '';
       card.style.transform = '';
+      card.style.removeProperty('--stack-dim');
       card.classList.remove('is-current');
     });
     if (projectProgress) projectProgress.classList.remove('active');
