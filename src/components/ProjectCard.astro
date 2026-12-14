@@ -4,12 +4,14 @@ import type { Project } from '../data/projects';
 interface Props {
   project: Project;
   index?: number;
+  total?: number;
   enableYueyiHud?: boolean;
   enableSharedBadge?: boolean;
 }
 const {
   project: p,
   index: i = 0,
+  total = 4,
   enableYueyiHud = false,
   enableSharedBadge = false,
 } = Astro.props;
@@ -25,18 +27,30 @@ const linkHref = p.link
   class="project-card"
   id={`p-${p.num}`}
   style={`--card-i:${i}; z-index:${i + 1};`}
-  data-reveal
+  data-card-idx={i}
   data-accent={p.accent}
   data-pp
   data-pp-type={p.category}
   data-pp-name={p.title}
 >
   <div class="project-card-inner">
+    <!-- 堆叠露顶黑金刊眉：与 00 号卡 COVER STORY 统一排版，无厚重窗口壳；被叠压时可点击回翻 -->
+    <div class="deck-spine" data-deck-jump={i} title={`定位至 ${p.num} · ${p.title}`}>
+      <span class="deck-spine-left">
+        <span class="deck-spine-kicker">
+          FEATURE · <span transition:name={enableSharedBadge && slug ? `pn-${slug}` : undefined}>{p.num}</span>
+        </span>
+        <i class="deck-spine-sep" aria-hidden="true">·</i>
+        <span class="deck-spine-title">{p.title}</span>
+      </span>
+      <span class="deck-spine-right">
+        <span class="deck-spine-restore" aria-hidden="true">↑ 展开</span>
+        {p.highlight && <span class="deck-spine-kpi">{p.highlight.value}</span>}
+        <span class="deck-spine-idx">{String(i + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}</span>
+      </span>
+    </div>
+    <div class="project-card-stage">
     <div class="project-visual" style={`background:${p.gradient}`} data-proj-emoji={p.emoji}>
-      <div class="project-visual-bar" aria-hidden="true">
-        <span class="pv-dots"><i></i><i></i><i></i></span>
-        <span class="pv-path">qtxingyue://projects/{p.num}-{p.accent}</span>
-      </div>
 
       {isRpa ? (
         <!-- 03 专属：8 并发浏览器 Profile 实时调度遥测矩阵 -->
@@ -100,9 +114,14 @@ const linkHref = p.link
     </div>
     <div class="project-card-body">
       <span class="project-watermark" aria-hidden="true">{p.num}</span>
-      <p class="project-number">
-        <span transition:name={enableSharedBadge && slug ? `pn-${slug}` : undefined}>{p.num}</span> / {p.category}
-      </p>
+      <div class="project-eyebrow">
+        <p class="project-number">
+          <span>{p.num}</span> / {p.category}
+        </p>
+        <span class="project-serial" aria-hidden="true">
+          FEATURE {String(i + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
+        </span>
+      </div>
       <!-- 共享元素:标题与详情页 h1 同名,ClientRouter 导航时做 morph -->
       <h3 class="project-title" transition:name={slug ? `pt-${slug}` : undefined}>{p.title}</h3>
       {p.highlight && (
@@ -119,6 +138,7 @@ const linkHref = p.link
         {p.tech.map(t => <span class="skill-tag">{t}</span>)}
       </div>
       {p.link && linkHref && <a class="project-link" href={linkHref}>{p.link.label}</a>}
+    </div>
     </div>
   </div>
 </article>

@@ -1,0 +1,372 @@
+---
+// 实验品六 · 滚动叙事动效（C1 滚动驱动入场 / C2 Hero 逐字遮罩揭示 / C3 手机端横滑特写卡）
+// 仅在挂载了本组件的页面生效，通过 html[data-lab-next] 作用域隔离，离开页面自动卸载。
+---
+
+<div id="labNextRoot" hidden></div>
+
+<aside class="lab-dock" id="labNextDock" aria-label="实验室版本切换台">
+  <span class="lab-dock-badge is-flagship">
+    <i class="lab-dock-dot" aria-hidden="true"></i>
+    EXP-06 · 滚动叙事 (C1–C3)
+  </span>
+  <a class="lab-dock-switch" href="/lab/exp-05-flagship.html">← 对比 EXP-05</a>
+  <a class="lab-dock-back" href="/lab.html" title="返回实验室列表">实验室</a>
+</aside>
+
+<style is:global>
+  /* ═══ C1. 滚动驱动入场（像素定界 160px 快速显影，杜绝高尺寸毛玻璃卡长距离半透明慢显） ═══ */
+  @supports (animation-timeline: view()) {
+    html[data-lab-next] .sd-reveal {
+      animation: sdReveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0px entry 160px;
+    }
+    @keyframes sdReveal {
+      from { opacity: 0.28; translate: 0 20px; }
+      to { opacity: 1; translate: 0 0; }
+    }
+  }
+
+  /* ═══ C2. Hero 大标题逐字遮罩揭示 + 金色描线 ═══ */
+  html[data-lab-next] .hero-name .highlight.hn-split {
+    background: none !important;
+    animation: none !important;
+    -webkit-text-fill-color: initial;
+    color: inherit;
+  }
+  .hn-char {
+    display: inline-block;
+    overflow: hidden;
+    vertical-align: bottom;
+    padding: 0.08em 0.03em 0.14em;
+    margin: -0.08em -0.03em -0.14em;
+  }
+  .hn-inner {
+    display: inline-block;
+    translate: 0 118%;
+    rotate: 7deg;
+    transform-origin: 0% 100%;
+    background-image: linear-gradient(135deg, #ffffff 0%, oklch(93% 0.05 95) 44%, var(--gold) 96%);
+    background-size: var(--hn-size, 400%) 100%;
+    background-position: var(--hn-pos, 0%) 50%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+  }
+  html[data-lab-next][data-theme="light"] .hn-inner {
+    background-image: linear-gradient(135deg, oklch(18% 0.03 270) 0%, var(--accent) 55%, var(--gold) 100%);
+  }
+  .hn-ready .hn-inner {
+    animation: hnRise 1s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--hn-i, 0) * 95ms + 120ms);
+  }
+  @keyframes hnRise {
+    from { translate: 0 118%; rotate: 7deg; }
+    to { translate: 0 0; rotate: 0deg; }
+  }
+  .hn-stroke {
+    position: relative;
+    display: block;
+    width: 2.4em;
+    max-width: 100%;
+    height: 2px;
+    margin-top: 0.16em;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--gold), oklch(80% 0.14 95 / 0.15) 85%, transparent);
+    transform-origin: left center;
+    scale: 0 1;
+    overflow: hidden;
+  }
+  .hn-stroke::after {
+    content: '';
+    position: absolute;
+    top: -2px;
+    left: -30%;
+    width: 30%;
+    height: 6px;
+    background: radial-gradient(ellipse at center, #fff 0%, oklch(90% 0.12 95 / 0.6) 40%, transparent 70%);
+    opacity: 0;
+  }
+  .hn-ready .hn-stroke {
+    animation: hnStroke 1.1s cubic-bezier(0.65, 0, 0.35, 1) both;
+    animation-delay: calc(var(--hn-n, 4) * 95ms + 320ms);
+  }
+  .hn-ready .hn-stroke::after {
+    animation: hnGlint 1.4s ease-out both;
+    animation-delay: calc(var(--hn-n, 4) * 95ms + 1200ms);
+  }
+  @keyframes hnStroke {
+    from { scale: 0 1; }
+    to { scale: 1 1; }
+  }
+  @keyframes hnGlint {
+    0% { left: -30%; opacity: 0; }
+    15% { opacity: 1; }
+    100% { left: 110%; opacity: 0; }
+  }
+
+  /* ═══ C3. 手机端特写卡横向 scroll-snap 滑动 ═══ */
+  .sd-pager { display: none; }
+  @media (max-width: 768px) {
+    html[data-lab-next] .projects-stack.projects-stack--feature {
+      position: relative;
+      flex-direction: row;
+      align-items: stretch;
+      gap: 14px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scroll-snap-type: x mandatory;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+      margin-inline: calc(-1 * var(--space-lg));
+      padding: 8px var(--space-lg) 22px;
+      scroll-padding-inline: var(--space-lg);
+    }
+    html[data-lab-next] .projects-stack--feature::-webkit-scrollbar { display: none; }
+    html[data-lab-next] .projects-stack--feature .project-card {
+      flex: 0 0 86%;
+      margin-bottom: 0 !important;
+      scroll-snap-align: center;
+      scroll-snap-stop: always;
+    }
+    @supports (animation-timeline: view(inline)) {
+      html[data-lab-next] .projects-stack--feature .project-card {
+        animation: sdSnapScale linear both;
+        animation-timeline: view(inline);
+      }
+      html[data-lab-next] .projects-stack--feature .project-card-inner {
+        animation: sdSnapFade linear both;
+        animation-timeline: view(inline);
+      }
+      @keyframes sdSnapScale {
+        0% { scale: 0.92; }
+        34%, 66% { scale: 1; }
+        100% { scale: 0.92; }
+      }
+      @keyframes sdSnapFade {
+        0% { opacity: 0.58; }
+        34%, 66% { opacity: 1; }
+        100% { opacity: 0.58; }
+      }
+    }
+    html[data-lab-next] .sd-pager {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 2px 0 var(--space-2xl);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+  }
+  .sd-pager-count b {
+    font-family: var(--font-serif);
+    font-size: 1.1rem;
+    font-weight: 900;
+    color: var(--gold);
+    margin-right: 2px;
+  }
+  .sd-pager-dots {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .sd-pager-dot {
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border-radius: 999px;
+    border: 1px solid oklch(100% 0 0 / 0.3);
+    background: transparent;
+    cursor: pointer;
+    transition: width 300ms cubic-bezier(0.22, 1, 0.36, 1), background 200ms ease, border-color 200ms ease;
+  }
+  .sd-pager-dot.is-active {
+    width: 22px;
+    background: var(--gold);
+    border-color: var(--gold);
+  }
+  [data-theme="light"] .sd-pager-dot { border-color: oklch(0% 0 0 / 0.25); }
+  .sd-pager-hint {
+    margin-left: auto;
+    letter-spacing: 0.08em;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html[data-lab-next] .sd-reveal,
+    html[data-lab-next] .projects-stack--feature .project-card,
+    html[data-lab-next] .projects-stack--feature .project-card-inner,
+    .hn-ready .hn-inner,
+    .hn-ready .hn-stroke,
+    .hn-ready .hn-stroke::after {
+      animation: none !important;
+    }
+    .hn-inner { translate: none; rotate: none; }
+    .hn-stroke { scale: 1 1; }
+  }
+</style>
+
+<script>
+  let nextAbort: AbortController | null = null;
+  let nextCleanups: Array<() => void> = [];
+
+  function teardownNext() {
+    nextAbort?.abort();
+    nextAbort = null;
+    nextCleanups.forEach((fn) => fn());
+    nextCleanups = [];
+  }
+
+  document.addEventListener('astro:before-swap', (event) => {
+    const nextDoc = (event as Event & { newDocument?: Document }).newDocument;
+    if (!nextDoc?.getElementById('labNextRoot')) {
+      teardownNext();
+      document.documentElement.removeAttribute('data-lab-next');
+      nextDoc?.documentElement.removeAttribute('data-lab-next');
+    }
+  });
+
+  function mountNext() {
+    teardownNext();
+    if (!document.getElementById('labNextRoot')) {
+      document.documentElement.removeAttribute('data-lab-next');
+      return;
+    }
+    document.documentElement.dataset.labNext = '1';
+
+    const controller = new AbortController();
+    const { signal } = controller;
+    nextAbort = controller;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // ── C1. 把 .reveal 交给浏览器原生滚动时间轴（section-title 保留原有行遮罩） ──
+    const supportsView =
+      typeof CSS !== 'undefined' && !!CSS.supports && CSS.supports('animation-timeline: view()');
+    if (supportsView && !reducedMotion) {
+      document.querySelectorAll<HTMLElement>('.reveal:not(.section-title)').forEach((el) => {
+        const delay = Number(el.dataset.revealDelay || '0');
+        const shiftPx = Math.min(Math.round(delay * 0.25), 42);
+        el.classList.remove('reveal', 'visible');
+        el.classList.add('sd-reveal');
+        el.style.setProperty('animation-range', `entry ${shiftPx}px entry ${160 + shiftPx}px`);
+      });
+    }
+
+    // ── C2. Hero 大标题逐字拆分 + 金色描线 ──
+    const heroName = document.querySelector<HTMLElement>('.hero-name');
+    const highlight = heroName?.querySelector<HTMLElement>('.highlight');
+    if (heroName && highlight && !reducedMotion && !highlight.classList.contains('hn-split')) {
+      const chars = Array.from((highlight.textContent || '').trim());
+      const n = chars.length;
+      if (n > 0) {
+        highlight.textContent = '';
+        highlight.classList.add('hn-split');
+        heroName.style.setProperty('--hn-n', String(n));
+        chars.forEach((ch, i) => {
+          const outer = document.createElement('span');
+          outer.className = 'hn-char';
+          const inner = document.createElement('span');
+          inner.className = 'hn-inner';
+          inner.textContent = ch;
+          inner.style.setProperty('--hn-i', String(i));
+          inner.style.setProperty('--hn-size', `${n * 100}%`);
+          inner.style.setProperty('--hn-pos', n > 1 ? `${((i / (n - 1)) * 100).toFixed(2)}%` : '0%');
+          outer.appendChild(inner);
+          highlight.appendChild(outer);
+        });
+        const stroke = document.createElement('span');
+        stroke.className = 'hn-stroke';
+        stroke.setAttribute('aria-hidden', 'true');
+        heroName.appendChild(stroke);
+
+        // 开屏遮罩还在时先不播，等它收场再起
+        const start = () => heroName.classList.add('hn-ready');
+        const root = document.documentElement;
+        if (root.classList.contains('is-splashing')) {
+          const mo = new MutationObserver(() => {
+            if (!root.classList.contains('is-splashing')) {
+              mo.disconnect();
+              window.setTimeout(start, 120);
+            }
+          });
+          mo.observe(root, { attributes: true, attributeFilter: ['class'] });
+          nextCleanups.push(() => mo.disconnect());
+        } else {
+          requestAnimationFrame(start);
+        }
+      }
+    }
+
+    // ── C3. 手机端特写卡横滑分页器 ──
+    const stack = document.querySelector<HTMLElement>('.projects-stack--feature');
+    const cards = stack ? Array.from(stack.querySelectorAll<HTMLElement>('.project-card')) : [];
+    if (stack && cards.length > 1) {
+      document.getElementById('sdPager')?.remove();
+      const total = String(cards.length).padStart(2, '0');
+      const pager = document.createElement('div');
+      pager.id = 'sdPager';
+      pager.className = 'sd-pager';
+      pager.innerHTML = `
+        <span class="sd-pager-count" aria-live="polite"><b>01</b>/ ${total}</span>
+        <span class="sd-pager-dots">
+          ${cards
+            .map(
+              (c, i) =>
+                `<button type="button" class="sd-pager-dot${i === 0 ? ' is-active' : ''}" data-sd-idx="${i}" aria-label="查看第 ${i + 1} 个特写项目：${(c.dataset.ppName || '').replace(/"/g, '&quot;')}"></button>`,
+            )
+            .join('')}
+        </span>
+        <span class="sd-pager-hint">左右滑动 ⇆</span>
+      `;
+      stack.insertAdjacentElement('afterend', pager);
+
+      const countB = pager.querySelector<HTMLElement>('.sd-pager-count b')!;
+      const dots = Array.from(pager.querySelectorAll<HTMLButtonElement>('.sd-pager-dot'));
+      const setActive = (idx: number) => {
+        countB.textContent = String(idx + 1).padStart(2, '0');
+        dots.forEach((d, i) => d.classList.toggle('is-active', i === idx));
+      };
+
+      const io = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
+              setActive(cards.indexOf(entry.target as HTMLElement));
+            }
+          });
+        },
+        { root: stack, threshold: [0.6] },
+      );
+      cards.forEach((c) => io.observe(c));
+
+      pager.addEventListener(
+        'click',
+        (e) => {
+          const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-sd-idx]');
+          if (!btn) return;
+          const card = cards[Number(btn.dataset.sdIdx)];
+          if (!card) return;
+          stack.scrollTo({
+            left: card.offsetLeft - (stack.clientWidth - card.offsetWidth) / 2,
+            behavior: reducedMotion ? 'auto' : 'smooth',
+          });
+        },
+        { signal },
+      );
+
+      nextCleanups.push(() => {
+        io.disconnect();
+        pager.remove();
+      });
+    }
+  }
+
+  document.addEventListener('astro:page-load', mountNext);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', mountNext, { once: true });
+  } else {
+    mountNext();
+  }
+</script>

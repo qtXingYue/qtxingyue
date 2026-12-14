@@ -76,8 +76,9 @@ function runEntrance() {
   const elements = document.querySelectorAll('.load-reveal');
   if (!elements.length) return;
   elements.forEach((el, i) => {
-    const delay = Number(el.dataset.loadDelay || i * 80);
-    window.setTimeout(() => el.classList.add('entered'), 50 + delay);
+    const raw = Number(el.dataset.loadDelay || i * 50);
+    const delay = Math.min(Math.round(raw * 0.35), 180);
+    window.setTimeout(() => el.classList.add('entered'), 16 + delay);
   });
 }
 
@@ -121,17 +122,24 @@ function initReveal() {
     entries.forEach(entry => {
       if (entry.isIntersecting) {
         const el = entry.target;
-        const delay = parseInt(el.dataset.revealDelay || '0');
-        setTimeout(() => {
+        const delay = Math.min(parseInt(el.dataset.revealDelay || '0', 10) || 0, 90);
+        if (delay <= 0) {
           el.classList.add('visible');
           el.style.opacity = '';
           el.style.transform = '';
           el.style.filter = '';
-        }, delay);
+        } else {
+          setTimeout(() => {
+            el.classList.add('visible');
+            el.style.opacity = '';
+            el.style.transform = '';
+            el.style.filter = '';
+          }, delay);
+        }
         revealObserver.unobserve(el);
       }
     });
-  }, { threshold: 0.08, rootMargin: '0px 0px -30px 0px' });
+  }, { threshold: 0.01, rootMargin: '0px 0px 100px 0px' });
 
   revealElements.forEach(el => {
     if (!el.closest('.projects-stack')) {
@@ -139,23 +147,8 @@ function initReveal() {
     }
   });
 
-  const cardObserver = new IntersectionObserver((entries) => {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        const cards = Array.from(document.querySelectorAll('.projects-stack .project-card'));
-        const idx = cards.indexOf(entry.target);
-        setTimeout(() => {
-          entry.target.classList.add('visible');
-          entry.target.style.opacity = '';
-          entry.target.style.transform = '';
-          entry.target.style.filter = '';
-        }, Math.min(idx * 80, 400));
-        cardObserver.unobserve(entry.target);
-      }
-    });
-  }, { threshold: 0.05, rootMargin: '0px 0px -40px 0px' });
-
-  document.querySelectorAll('.project-card').forEach(card => cardObserver.observe(card));
+  // 特写堆叠卡的 transform 由堆叠滚动引擎逐帧直写，绝不能在异步回调里清空 style.transform
+  document.querySelectorAll('.project-card').forEach(card => card.classList.add('visible'));
 
   // Stat number count-up animation
   const statObserver = new IntersectionObserver((entries) => {
@@ -169,7 +162,7 @@ function initReveal() {
         statObserver.unobserve(entry.target);
       }
     });
-  }, { threshold: 0.3 });
+  }, { threshold: 0.05, rootMargin: '0px 0px 80px 0px' });
   document.querySelectorAll('.stat-card').forEach(card => statObserver.observe(card));
 }
 
@@ -180,7 +173,7 @@ function countUp(el) {
   if (!match) return;
   const end = parseInt(match[1], 10);
   const suffix = match[2];
-  const duration = 1200;
+  const duration = 680;
   const start = performance.now();
   function tick(now) {
     const p = Math.min((now - start) / duration, 1);
@@ -191,39 +184,12 @@ function countUp(el) {
   requestAnimationFrame(tick);
 }
 
-// ═══ SKILL TAGS STAGGER ═══
+// ═══ SKILL TAGS (随外层毛玻璃舱同步直显，杜绝先出现空玻璃框再慢速蹦字的割裂延迟) ═══
 function initSkillTags() {
-  const staggerTags = document.querySelectorAll('.skill-category .skill-tag');
-
-  if (prefersReducedMotion) {
-    staggerTags.forEach(tag => {
-      tag.style.opacity = '1';
-      tag.style.transform = 'translateY(0)';
-    });
-    return;
-  }
-
-  staggerTags.forEach(tag => {
-    tag.style.opacity = '0';
-    tag.style.transform = 'translateY(8px)';
+  document.querySelectorAll('.skill-category .skill-tag').forEach(tag => {
+    tag.style.opacity = '';
+    tag.style.transform = '';
   });
-
-  const skillObserver = new IntersectionObserver((entries) => {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        const tags = entry.target.querySelectorAll('.skill-tag');
-        tags.forEach((tag, i) => {
-          setTimeout(() => {
-            tag.style.transition = 'all 0.4s var(--ease-out-expo)';
-            tag.style.opacity = '1';
-            tag.style.transform = 'translateY(0)';
-          }, i * 40);
-        });
-        skillObserver.unobserve(entry.target);
-      }
-    });
-  }, { threshold: 0.2 });
-  document.querySelectorAll('.skill-category').forEach(g => skillObserver.observe(g));
 }
 
 // ═══ LINE-MASK TITLE REVEAL (行遮罩式标题入场) ═══
@@ -260,14 +226,20 @@ if (hasGsap) {
 }
 
 function getShouldStack() {
-  return !window.matchMedia('(max-width: 768px), (prefers-reduced-motion: reduce)').matches;
+  return !window.matchMedia('(max-width: 860px), (prefers-reduced-motion: reduce)').matches;
 }
 
-const stickyTopOf = el => parseFloat(getComputedStyle(el).top) || 0;
-
-let velocityTrigger = null;
-const managedTriggers = [];
+// ── Card Deck Engine v2：等高同步脱钩 + 接触式二次缓出景深，纯 scrollY 无状态计算，往回滚动 100% 严格可逆 ──
 let stackCards = [];
+let stackStarts = [];
+let stackCardHeight = 400;
+let featurePills = [];
+let anchorThresholds = [];
+let progressRange = [Infinity, -Infinity];
+let stackEnabled = false;
+let stackResizeObserver = null;
+let stackRaf = 0;
+const stackLastWrite = new WeakMap();
 let progressAnchors = [];
 let projectProgress = null;
 let projectProgressCount = null;
@@ -283,6 +255,9 @@ function setCurrentProjectByIndex(index) {
   const el = progressAnchors[index];
 
   stackCards.forEach(card => card.classList.toggle('is-current', card === el));
+  const activeFeatureIdx = Math.min(index, Math.max(stackCards.length - 1, 0));
+  featurePills.forEach((pill, i) => pill.classList.toggle('is-active', i === activeFeatureIdx));
+
   const current = String(index + 1).padStart(2, '0');
   const total = String(progressAnchors.length).padStart(2, '0');
   if (projectProgress) {
@@ -309,9 +284,140 @@ function setProjectsProgressVisible(visible) {
   if (projectProgress) projectProgress.classList.toggle('active', visible);
 }
 
+// 读取非 sticky 元素的纯布局文档纵坐标（不受任何入场位移干扰）
+function layoutTop(el) {
+  let top = 0;
+  let cur = el;
+  while (cur) {
+    top += cur.offsetTop || 0;
+    cur = cur.offsetParent;
+  }
+  return top;
+}
+
+// 遍历非 sticky 容器内所有子块（含 .deck-runway 滚程块），精确推算每张卡触达 sticky top 的 scrollY
+function measureStack() {
+  if (!stackEnabled || !stackCards.length) return;
+  const vh = window.innerHeight;
+  const stack = stackCards[0].parentElement;
+  const stackStyle = getComputedStyle(stack);
+  stackCardHeight = stackCards[0].offsetHeight || 400;
+
+  let natural = layoutTop(stack) + (parseFloat(stackStyle.paddingTop) || 0);
+  const starts = [];
+  Array.from(stack.children).forEach((child) => {
+    const cs = getComputedStyle(child);
+    if (cs.display === 'none') return;
+    natural += parseFloat(cs.marginTop) || 0;
+    if (child.classList.contains('project-card')) {
+      const stickyTop = parseFloat(cs.top) || 0;
+      starts.push(natural - stickyTop);
+    }
+    natural += child.offsetHeight + (parseFloat(cs.marginBottom) || 0);
+  });
+  stackStarts = starts;
+
+  anchorThresholds = progressAnchors.map((el) => {
+    const cardIdx = stackCards.indexOf(el);
+    if (cardIdx >= 0) {
+      const contactSpan = Math.min(stackCardHeight * 0.65, 290);
+      return stackStarts[cardIdx] - contactSpan * 0.42;
+    }
+    return layoutTop(el) - vh * 0.42;
+  });
+
+  const projectsEl = document.getElementById('projects');
+  const lastSection = document.getElementById('projects-more') || projectsEl;
+  progressRange = projectsEl && lastSection
+    ? [
+        layoutTop(projectsEl) - vh * 0.35,
+        layoutTop(lastSection) + lastSection.offsetHeight - vh * 0.65,
+      ]
+    : [Infinity, -Infinity];
+
+  renderStack();
+}
+
+function writeCardStyle(card, transform, dim, buriedStr, isBuried) {
+  const last = stackLastWrite.get(card);
+  if (last && last.t === transform && last.d === dim && last.b === buriedStr) return;
+  card.style.transform = transform;
+  card.style.setProperty('--stack-dim', dim);
+  card.style.setProperty('--buried', buriedStr);
+  card.classList.toggle('is-buried', isBuried);
+  stackLastWrite.set(card, { t: transform, d: dim, b: buriedStr });
+}
+
+function renderStack() {
+  stackRaf = 0;
+  if (!stackEnabled || !stackStarts.length) return;
+  const scrollY = window.scrollY;
+  const n = stackCards.length;
+  // 紧凑接触窗：后卡真正压入前卡核心区域时才退后；向上回滑一拉开即刻浮现，绝不滞留底层
+  const contactSpan = Math.min(stackCardHeight * 0.65, 290);
+
+  for (let i = 0; i < n; i++) {
+    const card = stackCards[i];
+    if (i === n - 1) {
+      writeCardStyle(card, 'none', '0', '0', false);
+      continue;
+    }
+
+    let buried = 0;
+    for (let j = i + 1; j < n; j++) {
+      const end = stackStarts[j];
+      const start = Math.max(stackStarts[j - 1], end - contactSpan);
+      const raw = Math.min(Math.max((scrollY - start) / Math.max(end - start, 1), 0), 1);
+      // 幂次曲线 (raw^1.65)：向下压叠起手柔和，向上回滑首帧高斜率即时弹升回亮，且 100% 双向对称无滞后
+      buried += raw <= 0 ? 0 : raw >= 1 ? 1 : Math.pow(raw, 1.65);
+    }
+
+    if (buried <= 0.002) {
+      writeCardStyle(card, 'none', '0', '0', false);
+    } else {
+      const scale = 1 - buried * 0.036;
+      const ty = -buried * 3.5;
+      const dim = Math.min(buried * 0.19, 0.54);
+      writeCardStyle(
+        card,
+        `translate3d(0, ${ty.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`,
+        dim.toFixed(3),
+        buried.toFixed(3),
+        buried > 0.35,
+      );
+    }
+  }
+
+  let active = 0;
+  for (let i = 0; i < anchorThresholds.length; i++) {
+    if (scrollY >= anchorThresholds[i]) active = i;
+  }
+  setCurrentProjectByIndex(active);
+  setProjectsProgressVisible(scrollY >= progressRange[0] && scrollY <= progressRange[1]);
+}
+
+function scheduleStackRender() {
+  if (stackEnabled && !stackRaf) stackRaf = requestAnimationFrame(renderStack);
+}
+window.addEventListener('scroll', scheduleStackRender, { passive: true });
+window.addEventListener('scrollend', scheduleStackRender, { passive: true });
+
+function scrollToDeckCard(idx) {
+  const card = stackCards[idx];
+  if (!card) return;
+  if (stackEnabled && stackStarts[idx] !== undefined) {
+    window.scrollTo({
+      top: Math.max(0, stackStarts[idx] + 2),
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+    });
+  } else {
+    card.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' });
+  }
+}
+
 function initStacking() {
-  // 刷新当前页面 DOM 元素
   stackCards = Array.from(document.querySelectorAll('.projects-stack .project-card'));
+  featurePills = Array.from(document.querySelectorAll('#featureSwitcher .feature-switch-pill'));
   progressAnchors = Array.from(document.querySelectorAll('[data-pp]'));
   projectProgress = document.getElementById('projectProgress');
   projectProgressCount = document.getElementById('projectProgressCount');
@@ -319,12 +425,11 @@ function initStacking() {
   projectProgressType = document.getElementById('projectProgressType');
   projectProgressDots = document.getElementById('projectProgressDots');
 
-  if (velocityTrigger) {
-    velocityTrigger.kill();
-    velocityTrigger = null;
-  }
-  managedTriggers.forEach(t => t.kill());
-  managedTriggers.length = 0;
+  stackEnabled = false;
+  if (stackRaf) { cancelAnimationFrame(stackRaf); stackRaf = 0; }
+  if (stackResizeObserver) { stackResizeObserver.disconnect(); stackResizeObserver = null; }
+  stackStarts = [];
+  anchorThresholds = [];
 
   if (!stackCards.length) return;
 
@@ -336,15 +441,30 @@ function initStacking() {
     ).join('');
   }
 
-  const shouldStack = getShouldStack();
+  featurePills.forEach((pill, idx) => {
+    pill.onclick = (e) => {
+      e.preventDefault();
+      scrollToDeckCard(idx);
+    };
+  });
 
-  if (!shouldStack) {
+  document.querySelectorAll('[data-deck-jump]').forEach((spine) => {
+    spine.onclick = () => {
+      const idx = Number(spine.dataset.deckJump);
+      if (!Number.isNaN(idx)) scrollToDeckCard(idx);
+    };
+  });
+
+  if (!getShouldStack()) {
     stackCards.forEach((card) => {
       card.style.top = '';
       card.style.zIndex = '';
       card.style.transform = '';
+      card.style.transformOrigin = '';
       card.style.removeProperty('--stack-dim');
-      card.classList.remove('is-current');
+      card.style.removeProperty('--buried');
+      card.classList.remove('is-current', 'is-buried');
+      stackLastWrite.delete(card);
     });
     if (projectProgress) projectProgress.classList.remove('active');
     currentProjectIdx = -1;
@@ -352,88 +472,24 @@ function initStacking() {
   }
 
   currentProjectIdx = -1;
-  if (progressAnchors.length) setCurrentProjectByIndex(0);
-
-  document.querySelectorAll('.projects-stack').forEach(stack => {
-    const cards = stack.querySelectorAll('.project-card');
-    cards.forEach((card, i) => {
-      card.style.setProperty('--card-i', i);
-      card.style.zIndex = `${i + 1}`;
-
-      if (i < cards.length - 1 && hasGsap) {
-        const next = cards[i + 1];
-        const depth = cards.length - 1 - i;
-        const tween = gsap.to(card, {
-          scale: 1 - depth * 0.05,
-          y: depth * 8,
-          transformOrigin: '50% 0%',
-          force3D: true, overwrite: 'auto', ease: 'none',
-          scrollTrigger: {
-            trigger: card,
-            start: () => `top ${Math.round(stickyTopOf(card))}px`,
-            endTrigger: next,
-            end: () => `top ${Math.round(stickyTopOf(next))}px`,
-            scrub: 0.4,
-            fastScrollEnd: true,
-            invalidateOnRefresh: true,
-          }
-        });
-        if (tween.scrollTrigger) managedTriggers.push(tween.scrollTrigger);
-        managedTriggers.push(tween);
-      }
-    });
+  stackCards.forEach((card, i) => {
+    card.style.setProperty('--card-i', i);
+    card.style.zIndex = `${i + 1}`;
+    card.style.transformOrigin = '50% 0%';
+    stackLastWrite.delete(card);
   });
 
-  progressAnchors.forEach((el, globalIdx) => {
-    if (hasGsap) {
-      managedTriggers.push(ScrollTrigger.create({
-        trigger: el,
-        start: 'top 42%',
-        end: 'bottom 58%',
-        onEnter: () => setCurrentProjectByIndex(globalIdx),
-        onEnterBack: () => setCurrentProjectByIndex(globalIdx),
-      }));
-    }
-  });
+  stackEnabled = true;
+  measureStack();
 
-  if (hasGsap) {
-    const lastProjectSection =
-      document.getElementById('projects-more') ||
-      document.getElementById('projects-web') ||
-      document.getElementById('projects-ai') ||
-      document.getElementById('projects');
-
-    managedTriggers.push(ScrollTrigger.create({
-      trigger: '#projects',
-      start: 'top 35%',
-      endTrigger: lastProjectSection,
-      end: 'bottom 65%',
-      onEnter: () => setProjectsProgressVisible(true),
-      onEnterBack: () => setProjectsProgressVisible(true),
-      onLeave: () => setProjectsProgressVisible(false),
-      onLeaveBack: () => setProjectsProgressVisible(false),
-    }));
-  }
-
-  // Spring physics stacking skew on scroll velocity
-  if (hasGsap && stackCards.length) {
-    velocityTrigger = ScrollTrigger.create({
-      onUpdate: (self) => {
-        const vel = self.getVelocity();
-        let skew = vel / 2500;
-        if (Math.abs(skew) > 0.06) skew = Math.sign(skew) * 0.06;
-        stackCards.forEach((card) => {
-          if (!card.classList.contains('visible')) return;
-          gsap.to(card, {
-            skewY: skew * 6,
-            duration: 0.5,
-            ease: "power3.out",
-            overwrite: "auto",
-            force3D: true
-          });
-        });
-      }
+  if ('ResizeObserver' in window) {
+    let measureQueued = false;
+    stackResizeObserver = new ResizeObserver(() => {
+      if (measureQueued) return;
+      measureQueued = true;
+      requestAnimationFrame(() => { measureQueued = false; measureStack(); });
     });
+    stackResizeObserver.observe(document.body);
   }
 }
 
@@ -447,10 +503,12 @@ window.addEventListener('keydown', (e) => {
     if (targetIdx !== currentProjectIdx && progressAnchors[targetIdx]) {
       e.preventDefault();
       const el = progressAnchors[targetIdx];
-      el.scrollIntoView({
-        behavior: 'smooth',
-        block: el.classList.contains('project-card') ? 'center' : 'start',
-      });
+      const cardIdx = stackCards.indexOf(el);
+      if (cardIdx >= 0) {
+        scrollToDeckCard(cardIdx);
+      } else {
+        el.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' });
+      }
     }
   }
 });
@@ -554,7 +612,12 @@ function initScrollAnchors() {
       const target = document.querySelector(href);
       if (target) {
         e.preventDefault();
-        target.scrollIntoView({ behavior: 'smooth' });
+        const deckIdx = stackCards.indexOf(target);
+        if (deckIdx >= 0) {
+          scrollToDeckCard(deckIdx);
+        } else {
+          target.scrollIntoView({ behavior: 'smooth' });
+        }
       }
     };
   });
@@ -706,12 +769,6 @@ function initPageLifecycle() {
   bindGlowFocus(document);
   updateScroll();
   reportAnalytics();
-
-  if (window.ScrollTrigger) {
-    setTimeout(() => {
-      window.ScrollTrigger.refresh();
-    }, 150);
-  }
 }
 
 // 绑定 Astro 5 视图过渡生命周期

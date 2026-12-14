@@ -241,7 +241,8 @@ test('正式首页已启用满配动效 (01–06) 与 Ctrl+K 面板，不展示�
   await expect(page.locator('#labIndexPreview')).toHaveCount(0);
 
   await page.goto('/lab.html');
-  await expect(page.locator('.lab-card')).toHaveCount(5);
+  await expect(page.locator('.lab-card')).toHaveCount(6);
+  await expect(page.locator('a.lab-card[href="/lab/exp-06-scroll.html"]')).toBeVisible();
   await expect(page.locator('a.lab-card[href="/lab/exp-04-editorial.html"]')).toBeVisible();
   await expect(page.locator('a.lab-card[href="/lab/exp-05-flagship.html"]')).toBeVisible();
 });
@@ -280,6 +281,54 @@ test('实验品五 (01–06 满配旗舰版) 保留实验对比坞并支持 Ctrl
   await expect(backdrop).not.toHaveClass(/open/);
 });
 
+test('实验品六：滚动时间轴入场与 Hero 逐字揭示生效，且离开后自动卸载', async ({ page }) => {
+  await page.goto('/lab/exp-06-scroll.html');
+  const html = page.locator('html');
+  await expect(html).toHaveAttribute('data-lab-next', '1');
+  await expect(page.locator('#labNextDock')).toBeVisible();
+  await expect(page.locator('#labDock')).toHaveCount(0);
+
+  // C2：「QT新月」拆成 4 个字符，可访问文本不变
+  await expect(page.locator('.hero-name .hn-char')).toHaveCount(4);
+  await expect(page.locator('.hero-name')).toHaveClass(/hn-ready/);
+  await expect(page.locator('h1').first()).toContainText('QT新月');
+
+  // C1：Chromium 支持 view() 时，.reveal 全部交给原生滚动时间轴
+  const supportsView = await page.evaluate(() => CSS.supports('animation-timeline: view()'));
+  if (supportsView) {
+    expect(await page.locator('.sd-reveal').count()).toBeGreaterThan(10);
+    await expect(page.locator('.reveal:not(.section-title)')).toHaveCount(0);
+  }
+
+  await page.locator('a.brand[href="/"]').click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(html).not.toHaveAttribute('data-lab-next', /.+/);
+  await expect(page.locator('.hero-name .hn-char')).toHaveCount(0);
+});
+
+test('实验品六：手机端特写卡横向吸附滑动，分页点可跳转', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/lab/exp-06-scroll.html');
+
+  const stack = page.locator('.projects-stack--feature');
+  await stack.scrollIntoViewIfNeeded();
+  const style = await stack.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { dir: s.flexDirection, overflowX: s.overflowX, snap: s.scrollSnapType };
+  });
+  expect(style.dir).toBe('row');
+  expect(style.overflowX).toBe('auto');
+  expect(style.snap).toContain('x');
+
+  const pager = page.locator('#sdPager');
+  await expect(pager).toBeVisible();
+  await expect(pager.locator('.sd-pager-dot')).toHaveCount(4);
+
+  await pager.locator('.sd-pager-dot').nth(2).click();
+  await expect(pager.locator('.sd-pager-count b')).toHaveText('03');
+  expect(await stack.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+});
+
 test('手机端视口 (390x844) 下特写项目卡片顺序排列，绝不 sticky 重叠或 3D 透视变暗', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
@@ -314,4 +363,90 @@ test('手机端视口 (390x844) 下特写项目卡片顺序排列，绝不 stick
       expect(metrics[i].top).toBeGreaterThanOrEqual(metrics[i - 1].bottom - 1);
     }
   }
+});
+
+test('桌面端 Card Deck v2 等高同步堆叠、露顶书脊回翻与往回滚动严格对称复原', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.goto('/');
+
+  const cards = page.locator('.projects-stack--feature .project-card');
+  const pills = page.locator('#featureSwitcher .feature-switch-pill');
+  await expect(cards).toHaveCount(4);
+  await expect(pills).toHaveCount(4);
+  await expect(page.locator('.project-visual-bar, .pv-dots')).toHaveCount(0);
+
+  // 校验几何锁：4 张卡等高、同步脱钩和相等，且左右图文绝不重叠、底部详情链接绝不裁切
+  const geom = await cards.evaluateAll((els) =>
+    els.map((el) => {
+      const cs = getComputedStyle(el);
+      const top = parseFloat(cs.top) || 0;
+      const h = (el as HTMLElement).offsetHeight;
+      const mb = parseFloat(cs.marginBottom) || 0;
+      const cardRect = el.getBoundingClientRect();
+      const visRect = el.querySelector('.project-visual')!.getBoundingClientRect();
+      const bodyRect = el.querySelector('.project-card-body')!.getBoundingClientRect();
+      const linkRect = el.querySelector('.project-link')!.getBoundingClientRect();
+      return {
+        position: cs.position,
+        h,
+        unstickSum: Math.round(top + h + mb),
+        visRight: Math.round(visRect.right),
+        bodyLeft: Math.round(bodyRect.left),
+        linkBottom: Math.round(linkRect.bottom),
+        cardBottom: Math.round(cardRect.bottom),
+      };
+    }),
+  );
+  for (let i = 0; i < geom.length; i++) {
+    expect(geom[i].position).toBe('sticky');
+    expect(geom[i].h).toBe(geom[0].h);
+    expect(Math.abs(geom[i].unstickSum - geom[0].unstickSum)).toBeLessThanOrEqual(2);
+    expect(geom[i].visRight).toBeLessThanOrEqual(geom[i].bodyLeft - 12);
+    expect(geom[i].linkBottom).toBeLessThanOrEqual(geom[i].cardBottom - 4);
+  }
+
+  // 点击第 4 枚快速胶囊平滑滚至 #p-15 完全堆叠态，等待平滑滚动完全入位
+  await pills.nth(3).click();
+  await expect(cards.nth(3)).toHaveClass(/is-current/);
+  await expect
+    .poll(async () =>
+      cards.nth(2).evaluate((el) => parseFloat((el as HTMLElement).style.getPropertyValue('--stack-dim') || '0')),
+    )
+    .toBeGreaterThan(0.18);
+
+  const stacked = await cards.evaluateAll((els) =>
+    els.map((el) => ({
+      transform: (el as HTMLElement).style.transform,
+      dim: parseFloat((el as HTMLElement).style.getPropertyValue('--stack-dim') || '0'),
+      current: el.classList.contains('is-current'),
+    })),
+  );
+  expect(stacked[0].dim).toBeGreaterThan(stacked[1].dim);
+  expect(stacked[1].dim).toBeGreaterThan(stacked[2].dim);
+  expect(stacked[2].dim).toBeGreaterThan(0.18);
+  expect(stacked[3].transform).toBe('none');
+  expect(stacked[3].dim).toBe(0);
+  expect(stacked[3].current).toBe(true);
+
+  // 点击第 1 张底层卡露出的顶部 34px 金属书脊，自动平滑回翻剥离上层卡片，全部归零复原
+  await cards.nth(0).locator('.deck-spine').click({ position: { x: 120, y: 14 } });
+  await expect(cards.nth(0)).toHaveClass(/is-current/);
+  await expect
+    .poll(async () =>
+      cards.nth(0).evaluate((el) => parseFloat((el as HTMLElement).style.getPropertyValue('--stack-dim') || '1')),
+    )
+    .toBe(0);
+
+  const restored = await cards.evaluateAll((els) =>
+    els.map((el) => ({
+      transform: (el as HTMLElement).style.transform,
+      dim: parseFloat((el as HTMLElement).style.getPropertyValue('--stack-dim') || '0'),
+      current: el.classList.contains('is-current'),
+    })),
+  );
+  for (const s of restored) {
+    expect(s.transform).toBe('none');
+    expect(s.dim).toBe(0);
+  }
+  expect(restored[0].current).toBe(true);
 });

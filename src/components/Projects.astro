@@ -13,6 +13,12 @@ const enablePreview = Boolean(labMode);
 const enableSharedBadge = labMode === 'flagship';
 const featuredSlug = featured.href.split('/').pop();
 const featuredHref = featured.href.startsWith('/') ? featured.href : `/${featured.href}`;
+const featureShortNames: Record<string, string> = {
+  '01': '多平台广告爬虫',
+  '03': '8 并发浏览器 RPA',
+  '04': '安卓协议与逆向',
+  '15': '月忆 AI 记忆库',
+};
 ---
 <section class="section" id="projects">
   <div class="container">
@@ -57,14 +63,38 @@ const featuredHref = featured.href.startsWith('/') ? featured.href : `/${feature
       </div>
     </a>
 
-    <div class="projects-stack projects-stack--feature">
+    <div class="feature-band reveal" id="featureBand">
+      <div class="feature-band-title">
+        <span class="band-rule-label">特写 · FEATURE STORIES</span>
+        <span class="band-count">{String(projectsFeature.length).padStart(2, '0')}</span>
+      </div>
+      <nav class="feature-switcher" id="featureSwitcher" aria-label="特写项目快速切换">
+        {projectsFeature.map((p, i) => (
+          <a
+            href={`#p-${p.num}`}
+            class={`feature-switch-pill${i === 0 ? ' is-active' : ''}`}
+            data-feature-pill={i}
+            data-accent={p.accent}
+          >
+            <span class="fsp-num">{p.num}</span>
+            <span class="fsp-label">{featureShortNames[p.num] || p.title}</span>
+          </a>
+        ))}
+      </nav>
+    </div>
+
+    <div class="projects-stack projects-stack--feature" style={`--deck-count:${projectsFeature.length}`}>
       {projectsFeature.map((p, i) => (
-        <ProjectCard
-          project={p}
-          index={i}
-          enableYueyiHud={enableYueyiHud}
-          enableSharedBadge={enableSharedBadge}
-        />
+        <>
+          <ProjectCard
+            project={p}
+            index={i}
+            total={projectsFeature.length}
+            enableYueyiHud={enableYueyiHud}
+            enableSharedBadge={enableSharedBadge}
+          />
+          {i < projectsFeature.length - 1 && <div class="deck-runway" aria-hidden="true"></div>}
+        </>
       ))}
     </div>
   </div>

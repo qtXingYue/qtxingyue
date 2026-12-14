@@ -1,0 +1,40 @@
+---
+// 实验品六：滚动叙事版（主站满配 01–06 + C1 滚动驱动入场 / C2 Hero 逐字揭示 / C3 手机端横滑特写卡）
+import Base from '../../layouts/Base.astro';
+import Header from '../../components/Header.astro';
+import Hero from '../../components/Hero.astro';
+import About from '../../components/About.astro';
+import Skills from '../../components/Skills.astro';
+import Honors from '../../components/Honors.astro';
+import Projects from '../../components/Projects.astro';
+import Experience from '../../components/Experience.astro';
+import Contact from '../../components/Contact.astro';
+import Footer from '../../components/Footer.astro';
+import BackToTop from '../../components/BackToTop.astro';
+import VideoBg from '../../components/VideoBg.astro';
+import ClickFx from '../../components/ClickFx.astro';
+import LabMotionSuite from '../../components/lab/LabMotionSuite.astro';
+import LabNextMotion from '../../components/lab/LabNextMotion.astro';
+---
+<Base
+  title="实验品六 · 滚动叙事版 (C1–C3) — QT新月实验室"
+  description="QT新月作品集实验室六号原型：浏览器原生滚动驱动入场、Hero 大标题逐字遮罩揭示与金色描线、手机端特写项目横向吸附滑动。"
+  canonical="https://qtxingyue.me/lab/exp-06-scroll.html"
+>
+  <div class="scroll-progress" id="scrollProgress"></div>
+  <div class="noise-overlay" aria-hidden="true"></div>
+  <VideoBg />
+  <Header localAnchors={true} showCmdTrigger={true} />
+  <Hero />
+  <About />
+  <Skills />
+  <Honors />
+  <Projects labMode="flagship" />
+  <Experience />
+  <Contact />
+  <Footer />
+  <BackToTop />
+  <ClickFx />
+  <LabMotionSuite mode="flagship" showDock={false} />
+  <LabNextMotion />
+</Base>

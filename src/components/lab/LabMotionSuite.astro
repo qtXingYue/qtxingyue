@@ -480,23 +480,7 @@ const cmdItems: CmdItem[] = isFlagship
     border-top: 1px solid var(--border);
   }
 
-  /* ═══ 04. 堆叠景深压暗 + 15 号「月忆」HUD 遥测浮层 ═══ */
-  html[data-lab-suite] .projects-stack .project-card-inner {
-    position: relative;
-  }
-  html[data-lab-suite] .projects-stack .project-card-inner::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    z-index: 6;
-    background: oklch(5% 0.015 270 / var(--stack-dim, 0));
-    transition: background 90ms linear;
-  }
-  html[data-lab-suite][data-theme="light"] .projects-stack .project-card-inner::after {
-    background: oklch(18% 0.02 270 / calc(var(--stack-dim, 0) * 0.42));
-  }
+  /* ═══ 04. 堆叠景深压暗（遮罩样式与逐帧驱动统一在 global.css + main.js）+ 15 号「月忆」HUD 遥测浮层 ═══ */
 
   .pv-yueyi-hud {
     position: absolute;
@@ -509,9 +493,7 @@ const cmdItems: CmdItem[] = isFlagship
     gap: 8px;
     padding: 7px 12px;
     border-radius: 10px;
-    background: oklch(9% 0.02 260 / 0.78);
-    backdrop-filter: blur(14px) saturate(160%);
-    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    background: linear-gradient(135deg, oklch(11% 0.024 255 / 0.92), oklch(8% 0.018 265 / 0.95));
     border: 1px solid rgba(56, 189, 248, 0.34);
     box-shadow:
       0 10px 28px oklch(0% 0 0 / 0.42),
@@ -1234,50 +1216,9 @@ const cmdItems: CmdItem[] = isFlagship
       });
     }
 
-    // ─────────────────────────────────────────────
-    // 04. 堆叠景深压暗 (Stacking Depth Brightness Dimming)
-    // ─────────────────────────────────────────────
-    const stackCards = Array.from(
-      document.querySelectorAll<HTMLElement>('.projects-stack .project-card'),
-    );
-    if (stackCards.length > 1 && !reducedMotion) {
-      let stackTicking = false;
-      const updateStackDim = () => {
-        stackTicking = false;
-        if (window.innerWidth <= 768) {
-          stackCards.forEach((c) => c.style.setProperty('--stack-dim', '0'));
-          return;
-        }
-        for (let i = 0; i < stackCards.length - 1; i++) {
-          const cur = stackCards[i];
-          const next = stackCards[i + 1];
-          const curRect = cur.getBoundingClientRect();
-          const nextRect = next.getBoundingClientRect();
-          const travel = Math.max(curRect.height * 0.85, 220);
-          const overlap = curRect.bottom - nextRect.top;
-          const ratio = Math.max(0, Math.min(1, overlap / travel));
-          cur.style.setProperty('--stack-dim', (ratio * 0.54).toFixed(3));
-        }
-        stackCards[stackCards.length - 1].style.setProperty('--stack-dim', '0');
-      };
+    // 04. 堆叠景深压暗已统一合入 main.js 单一零重排 rAF 循环，避免双监听互相覆盖
 
-      updateStackDim();
-      window.addEventListener(
-        'scroll',
-        () => {
-          if (!stackTicking) {
-            stackTicking = true;
-            requestAnimationFrame(updateStackDim);
-          }
-        },
-        { signal, passive: true },
-      );
-      cleanups.push(() => {
-        stackCards.forEach((c) => c.style.removeProperty('--stack-dim'));
-      });
-    }
-
-    // ═══ 以下 05 & 06 仅在实验品五 (flagship) 激活 ═══
+    // ═══ 以下 05 & 06 仅在实验品五/满配首页 (flagship) 激活 ═══
     if (mode !== 'flagship') {
       activeCleanup = () => cleanups.forEach((fn) => fn());
       return;
@@ -1319,7 +1260,7 @@ const cmdItems: CmdItem[] = isFlagship
       const glyphs = '01/_#<>[]✦ABCDEFGHIJKLMNOPQRSTUVWXYZ';
       const decodeTargets = Array.from(
         document.querySelectorAll<HTMLElement>(
-          '.skill-bento-code, .about-quote-tag, .contact-card-code, .band-rule-label, .pv-path',
+          '.skill-bento-code, .about-quote-tag, .contact-card-code, .band-rule-label',
         ),
       );
 
