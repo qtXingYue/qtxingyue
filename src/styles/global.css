@@ -1661,9 +1661,6 @@ html:not(.theme-transitioning)::view-transition-new(root) {
 }
 [data-theme="light"] .fx-canvas { mix-blend-mode: multiply; }
 
-/* ═══ MOBILE PROJECT TABS (移动端分类吸顶筛选) ═══ */
-.mobile-project-tabs { display: none; }
-
 /* ═══ RESPONSIVE ═══ */
 @media (max-width: 768px) {
   .container { padding-inline: var(--space-lg); }
@@ -1671,51 +1668,6 @@ html:not(.theme-transitioning)::view-transition-new(root) {
   .nav-links { display: none; }
   .nav-gh { display: none; }
   .hamburger { display: flex; }
-  .mobile-project-tabs {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: var(--space-md) 0 var(--space-xl);
-    padding: 6px;
-    background: oklch(14% 0.015 270 / 0.82);
-    backdrop-filter: blur(20px) saturate(180%);
-    -webkit-backdrop-filter: blur(20px) saturate(180%);
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    position: sticky;
-    top: 56px;
-    z-index: 85;
-    overflow-x: auto;
-    scrollbar-width: none;
-    box-shadow: 0 10px 30px oklch(0% 0 0 / 0.35);
-  }
-  .mobile-project-tabs::-webkit-scrollbar { display: none; }
-  .mobile-tab-btn {
-    flex: 0 0 auto;
-    padding: 6px 14px;
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: var(--text-secondary);
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: 999px;
-    cursor: pointer;
-    white-space: nowrap;
-    transition: all 220ms var(--ease-out-expo);
-  }
-  .mobile-tab-btn:hover { color: var(--text-primary); }
-  .mobile-tab-btn.active {
-    color: #fff;
-    background: linear-gradient(135deg, var(--accent), var(--accent-soft));
-    border-color: transparent;
-    box-shadow: 0 4px 14px var(--accent-glow);
-  }
-  [data-theme="light"] .mobile-project-tabs {
-    background: oklch(100% 0 0 / 0.9);
-    box-shadow: 0 8px 24px oklch(0% 0 0 / 0.08);
-  }
-  [data-theme="light"] .mobile-tab-btn { color: var(--text-secondary); }
-  [data-theme="light"] .mobile-tab-btn.active { color: #fff; }
   .site-header { top: 10px; max-width: calc(100vw - 20px); }
   .header-inner { padding: 6px 8px 6px 14px; }
   .hero { min-height: auto; padding-block: calc(var(--header-h) + var(--space-4xl)) var(--space-3xl); }

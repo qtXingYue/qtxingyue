@@ -335,6 +335,7 @@ test('手机端视口 (390x844) 下特写项目卡片顺序排列，绝不 stick
 
   const cards = page.locator('.projects-stack--feature .project-card');
   await expect(cards).toHaveCount(4);
+  await expect(page.locator('#mobileProjectTabs, .mobile-project-tabs')).toHaveCount(0);
 
   // 滚动至特写项目区，验证渲染样式与垂直流式布局无重叠
   await cards.first().scrollIntoViewIfNeeded();
