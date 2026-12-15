@@ -8,16 +8,18 @@ interface Props {
   description?: string;
   canonical?: string;
   noindex?: boolean;
+  labPalette?: 'smoked-lilac';
 }
 const {
   title = 'QT新月 — 个人作品集 | 钟文清',
   description = '钟文清的个人作品集 — 广州新华学院计算机科学与技术（创新卓越班）在读。涵盖深度学习、计算机视觉、数据工程、RPA 自动化、全栈开发等 15 个项目。',
   canonical = 'https://qtxingyue.me/',
   noindex = false,
+  labPalette,
 } = Astro.props;
 ---
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="dark">
+<html lang="zh-CN" data-theme="dark" data-lab-palette={labPalette}>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -36,7 +38,7 @@ const {
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#6d28d9">
+<meta name="theme-color" content={labPalette ? '#101116' : '#6d28d9'}>
 <meta name="keywords" content="钟文清,QT新月,个人作品集,Python,深度学习,计算机视觉,数据工程,广州新华学院">
 <meta name="view-transition" content="same-origin">
 <link rel="canonical" href={canonical}>

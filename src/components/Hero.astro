@@ -1,5 +1,7 @@
 ---
 // Hero 英雄区
+interface Props { refined?: boolean }
+const { refined = false } = Astro.props;
 ---
 <section class="hero">
   <div class="container">
@@ -13,10 +15,15 @@
         </h1>
         <!-- 换行只能落在本来就有空格的位置（如「专业 2026」「专注 Python」），
              否则 HTML 会把缩进折成一个空格，中文句中凭空多出一道缝 -->
-        <p class="hero-role load-reveal" data-load-delay="400">
+        <p class:list={['hero-role load-reveal', { 'refined-original': refined }]} data-load-delay="400">
           <strong>AI / 数据工程 / 全栈开发</strong>。广州新华学院计算机科学与技术（创新卓越班）在读，人工智能技术应用专科出身，有多平台广告数据系统的完整设计与落地经验。专注
           <strong>Python、TensorFlow、MediaPipe</strong>，用代码解决真实问题。
         </p>
+        {refined && <div class="refined-intro load-reveal" data-load-delay="400">
+          <p class="refined-role">AI、数据工程与全栈开发</p>
+          <p class="refined-summary">从数据采集到智能应用，<br />把真实需求做成可用的产品。</p>
+          <p class="refined-detail">计算机科学与技术本科在读 · Python / TensorFlow / 自动化</p>
+        </div>}
         <div class="hero-cta load-reveal" data-load-delay="550">
           <a href="#projects" class="btn btn-primary">浏览项目 →</a>
           <a href="#contact" class="btn btn-ghost">联系我</a>
@@ -30,7 +37,7 @@
             <span class="hero-card-mark" aria-hidden="true">月</span>
             <div>
               <p class="hero-card-name">钟文清</p>
-              <p class="hero-card-handle">Shenzhen · AI / Data Engineering</p>
+              <p class="hero-card-handle">{refined ? '所在地 · Shenzhen / AI · Data Engineering' : 'Shenzhen · AI / Data Engineering'}</p>
             </div>
           </div>
           <p class="hero-card-status load-reveal" data-load-delay="370">

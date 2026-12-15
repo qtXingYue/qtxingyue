@@ -241,7 +241,8 @@ test('正式首页已启用满配动效 (01–06) 与 Ctrl+K 面板，不展示�
   await expect(page.locator('#labIndexPreview')).toHaveCount(0);
 
   await page.goto('/lab.html');
-  await expect(page.locator('.lab-card')).toHaveCount(6);
+  await expect(page.locator('.lab-card')).toHaveCount(7);
+  await expect(page.locator('a.lab-card[href="/lab/exp-07-smoked-lilac.html"]')).toBeVisible();
   await expect(page.locator('a.lab-card[href="/lab/exp-06-scroll.html"]')).toBeVisible();
   await expect(page.locator('a.lab-card[href="/lab/exp-04-editorial.html"]')).toBeVisible();
   await expect(page.locator('a.lab-card[href="/lab/exp-05-flagship.html"]')).toBeVisible();
@@ -450,4 +451,24 @@ test('桌面端 Card Deck v2 等高同步堆叠、露顶书脊回翻与往回滚
     expect(s.dim).toBe(0);
   }
   expect(restored[0].current).toBe(true);
+});
+
+test('实验品七：烟熏丁香 (#A68BB8) 配色挂载、一键 A/B 原地对比且离开后自动卸载', async ({ page }) => {
+  await page.goto('/lab/exp-07-smoked-lilac.html');
+  const html = page.locator('html');
+  await expect(html).toHaveAttribute('data-lab-palette', 'smoked-lilac');
+  await expect(page.locator('#labPaletteDock')).toBeVisible();
+
+  const toggle = page.locator('#labPaletteToggle');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await toggle.click();
+  await expect(html).not.toHaveAttribute('data-lab-palette', /.+/);
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+
+  await toggle.click();
+  await expect(html).toHaveAttribute('data-lab-palette', 'smoked-lilac');
+
+  await page.locator('a.brand[href="/"]').click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(html).not.toHaveAttribute('data-lab-palette', /.+/);
 });

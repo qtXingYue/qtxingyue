@@ -1,0 +1,333 @@
+---
+// 实验七只在指定页面启用，切换按钮同时比较配色与排版。
+---
+<div id="labPaletteRoot" hidden></div>
+<aside class="lab-dock" id="labPaletteDock" aria-label="实验七视觉方案对比">
+  <span class="lab-dock-badge"><i class="lab-dock-dot" aria-hidden="true"></i><span>实验 07 · 丁香紫</span></span>
+  <button type="button" class="lab-dock-switch" id="labPaletteToggle" aria-pressed="true">对比正式版</button>
+  <a class="lab-dock-back" href="/lab.html">实验室</a>
+</aside>
+
+<style is:global>
+  /* These optional elements only exist in the experiment. */
+  .refined-intro,
+  .deck-spine-refined { display: none; }
+
+  html[data-lab-palette="smoked-lilac"] {
+    --bg-deep: #101116;
+    --bg-base: #15171e;
+    --bg-raised: #191b23;
+    --bg-high: #22252f;
+    --accent: #a68bb8;
+    --accent-soft: #bba2ca;
+    --accent-dim: #43364e;
+    --accent-glow: rgb(166 139 184 / 0.15);
+    --gold: #d4bc91;
+    --text-primary: #ececf2;
+    --text-secondary: #a8abb8;
+    --text-muted: #9295a5;
+    --border: rgb(236 236 242 / 0.11);
+    --glass-bg: rgb(25 27 35 / 0.92);
+    --lab-shadow: 0 12px 36px rgb(0 0 0 / 0.22);
+    --lab-accent-wash: rgb(166 139 184 / 0.1);
+    --lab-button-text: #19121e;
+    scrollbar-color: #676170 transparent;
+  }
+  html[data-lab-palette="smoked-lilac"][data-theme="light"] {
+    --bg-deep: #f5f4f7;
+    --bg-base: #faf9fc;
+    --bg-raised: #ffffff;
+    --bg-high: #eeecf2;
+    --accent: #745183;
+    --accent-soft: #654474;
+    --accent-dim: #ddd3e3;
+    --accent-glow: rgb(116 81 131 / 0.12);
+    --gold: #806237;
+    --text-primary: #23232d;
+    --text-secondary: #565867;
+    --text-muted: #696a78;
+    --border: rgb(35 35 45 / 0.13);
+    --glass-bg: rgb(255 255 255 / 0.94);
+    --lab-shadow: 0 10px 30px rgb(35 35 45 / 0.07);
+    --lab-accent-wash: rgb(116 81 131 / 0.08);
+    --lab-button-text: #ffffff;
+    scrollbar-color: #96909e transparent;
+  }
+
+  html[data-lab-palette="smoked-lilac"] body::before {
+    background: radial-gradient(ellipse 70% 45% at 16% 4%, var(--lab-accent-wash), transparent 75%), var(--bg-deep);
+  }
+  html[data-lab-palette="smoked-lilac"] .noise-overlay { opacity: 0.008; }
+  html[data-lab-palette="smoked-lilac"] :is(.bg-video-stack.on, .bg-lab.on) { opacity: 0.16; }
+  html[data-lab-palette="smoked-lilac"] :is(.bg-video-stack:not(.on), .bg-lab:not(.on)) { opacity: 0; }
+  html[data-lab-palette="smoked-lilac"] .fx-canvas { opacity: 0.18; }
+  html[data-lab-palette="smoked-lilac"] ::selection { background: var(--accent-dim); color: var(--text-primary); }
+  html[data-lab-palette="smoked-lilac"] :is(.site-header, .site-header.scrolled, .mobile-drawer) {
+    background: var(--glass-bg);
+    border-color: var(--border);
+    box-shadow: var(--lab-shadow);
+  }
+  html[data-lab-palette="smoked-lilac"] .brand-mark { background: var(--accent); color: var(--lab-button-text); }
+  html[data-lab-palette="smoked-lilac"] :is(.nav-pill, .nav-links a[aria-current="page"], .nav-links .lab-nav-pill) {
+    background: var(--lab-accent-wash);
+    box-shadow: none;
+    border-color: var(--border);
+  }
+  html[data-lab-palette="smoked-lilac"] :is(.cmd-trigger, .bg-toggle, .theme-toggle) {
+    color: var(--text-secondary);
+    background: transparent;
+    border-color: var(--border);
+  }
+  html[data-lab-palette="smoked-lilac"] .btn-primary {
+    background: var(--accent);
+    color: var(--lab-button-text);
+    border-color: transparent;
+    box-shadow: none;
+  }
+  html[data-lab-palette="smoked-lilac"] .btn-primary:hover { background: var(--accent-soft); box-shadow: var(--lab-shadow); }
+  html[data-lab-palette="smoked-lilac"] .btn-primary::after { display: none; }
+  html[data-lab-palette="smoked-lilac"] .btn-ghost {
+    background: transparent;
+    color: var(--text-primary);
+    border-color: var(--border);
+    box-shadow: none;
+  }
+  html[data-lab-palette="smoked-lilac"] a:hover { color: var(--accent); }
+  html[data-lab-palette="smoked-lilac"] .hero-name .highlight {
+    background: none;
+    -webkit-text-fill-color: var(--text-primary);
+    color: var(--text-primary);
+    filter: none;
+    text-shadow: none;
+  }
+  html[data-lab-palette="smoked-lilac"].theme-transitioning [style*="view-transition-name"],
+  html[data-lab-palette="smoked-lilac"].theme-transitioning .project-title {
+    view-transition-name: none !important;
+  }
+  html[data-lab-palette="smoked-lilac"] .refined-original { display: none; }
+  html[data-lab-palette="smoked-lilac"] .refined-intro { display: block; margin-bottom: 30px; max-width: 34rem; }
+  html[data-lab-palette="smoked-lilac"] .refined-role {
+    font-size: clamp(1.05rem, 1.7vw, 1.3rem);
+    line-height: 1.5;
+    font-weight: 600;
+    color: var(--accent);
+    margin-bottom: 14px;
+  }
+  html[data-lab-palette="smoked-lilac"] .refined-summary {
+    font-size: clamp(1rem, 1.4vw, 1.12rem);
+    line-height: 1.85;
+    color: var(--text-secondary);
+    margin-bottom: 18px;
+  }
+  html[data-lab-palette="smoked-lilac"] .refined-detail { font-size: 0.8rem; line-height: 1.8; color: var(--text-muted); }
+  html[data-lab-palette="smoked-lilac"] :is(.hero-card, .stat-card, .skill-bento-card, .honor-card, .timeline-content, .contact-card, .project-card-m) {
+    background: var(--bg-raised) !important;
+    border-color: var(--border) !important;
+    box-shadow: var(--lab-shadow) !important;
+  }
+  html[data-lab-palette="smoked-lilac"] :is(.hero-card::before, .hero-card::after, .stat-card::before, .skill-bento-card::before) { display: none; }
+  html[data-lab-palette="smoked-lilac"] .hero-card-mark {
+    color: var(--accent);
+    background: var(--lab-accent-wash);
+    border-color: var(--border);
+    box-shadow: none;
+  }
+  html[data-lab-palette="smoked-lilac"] .hero-card-now { background: var(--lab-accent-wash); border-color: var(--border); }
+  html[data-lab-palette="smoked-lilac"] :is(.hero-card-row dt, .hero-card-now small, .hero-card-now-arrow, .section-label, .band-rule-label) { color: var(--text-muted); }
+  html[data-lab-palette="smoked-lilac"] .section-title { margin-bottom: 24px; font-size: clamp(1.8rem, 3.5vw, 2.4rem); }
+  html[data-lab-palette="smoked-lilac"] .section-divider { background: var(--border); margin-bottom: 32px; width: 64px; }
+  html[data-lab-palette="smoked-lilac"] :is(.about-text, .timeline-desc) { line-height: 1.9; }
+  html[data-lab-palette="smoked-lilac"] .stat-card:hover .stat-number { text-shadow: none; }
+  html[data-lab-palette="smoked-lilac"] :is(.skill-tag, .skill-tag.primary) {
+    background: var(--lab-accent-wash);
+    color: var(--text-secondary);
+    border-color: transparent;
+    box-shadow: none;
+  }
+  html[data-lab-palette="smoked-lilac"] .contact-icon { color: var(--accent); background: var(--lab-accent-wash); }
+
+  /* A single quiet outline replaces the animated, multi-layer border. */
+  html[data-lab-palette="smoked-lilac"] .projects-stack { --deck-step: 40px; }
+  html[data-lab-palette="smoked-lilac"] :is(.featured-card, .projects-stack .project-card) {
+    padding: 1px !important;
+    background: var(--border) !important;
+    border-radius: 20px;
+    box-shadow: var(--lab-shadow) !important;
+  }
+  html[data-lab-palette="smoked-lilac"] :is(.featured-card::before, .projects-stack .project-card::before, .project-card-m::before) { display: none; }
+  html[data-lab-palette="smoked-lilac"] :is(.featured-card-inner, .projects-stack .project-card-inner) {
+    background: var(--bg-raised) !important;
+    border-radius: 19px;
+    box-shadow: none;
+  }
+  html[data-lab-palette="smoked-lilac"] .projects-stack .project-card-inner::after { display: none; }
+  html[data-lab-palette="smoked-lilac"] .deck-spine {
+    padding-inline: clamp(22px, 2.4vw, 30px);
+    color: var(--text-secondary);
+    background: transparent;
+  }
+  html[data-lab-palette="smoked-lilac"] .deck-spine::after {
+    background: var(--border);
+    left: 24px;
+    right: 24px;
+  }
+  html[data-lab-palette="smoked-lilac"] .deck-spine-refined { display: inline-flex; align-items: center; gap: 14px; min-width: 0; }
+  html[data-lab-palette="smoked-lilac"] .deck-spine-order {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  html[data-lab-palette="smoked-lilac"] .deck-spine-name {
+    font-size: 0.8rem;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  html[data-lab-palette="smoked-lilac"] .deck-spine-action {
+    color: var(--accent);
+    font-size: 0.72rem;
+    flex-shrink: 0;
+    visibility: hidden;
+  }
+  html[data-lab-palette="smoked-lilac"] .project-card.is-buried .deck-spine-action { visibility: visible; }
+  html[data-lab-palette="smoked-lilac"] .projects-stack .project-card.is-buried .deck-spine:hover { background: var(--lab-accent-wash); }
+  html[data-lab-palette="smoked-lilac"] .project-card-stage { padding: 22px clamp(22px, 2.4vw, 30px) 24px; gap: 30px; }
+  html[data-lab-palette="smoked-lilac"] :is(.projects-stack .project-visual, .featured-card-media) {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: none;
+    overflow: hidden;
+  }
+  html[data-lab-palette="smoked-lilac"] .project-cover { object-fit: cover; object-position: top center; }
+  html[data-lab-palette="smoked-lilac"] .project-m-visual { border-bottom: 1px solid var(--border); }
+  html[data-lab-palette="smoked-lilac"] .project-m-visual img { object-position: top center; }
+  html[data-lab-palette="smoked-lilac"] .project-m-visual::after { display: none; }
+  html[data-lab-palette="smoked-lilac"] .project-m-title { font-weight: 650; line-height: 1.5; }
+  html[data-lab-palette="smoked-lilac"] .project-m-desc { line-height: 1.85; }
+  html[data-lab-palette="smoked-lilac"] :is(.project-visual-tint, .featured-card-media::after) { opacity: 0.15; }
+  html[data-lab-palette="smoked-lilac"] .projects-stack .project-card-body { gap: 0; }
+  html[data-lab-palette="smoked-lilac"] .projects-stack .project-title {
+    font-family: var(--font-sans);
+    font-weight: 650;
+    font-size: clamp(1.2rem, 1.75vw, 1.55rem);
+    line-height: 1.45;
+    margin-bottom: 10px;
+    text-wrap: pretty;
+  }
+  html[data-lab-palette="smoked-lilac"] .projects-stack .project-highlight { margin: 0 0 14px; }
+  html[data-lab-palette="smoked-lilac"] .projects-stack .project-highlight-value {
+    background: none;
+    color: var(--gold);
+    font-family: var(--font-sans);
+    font-weight: 600;
+    font-size: clamp(1.6rem, 2.2vw, 2rem);
+  }
+  html[data-lab-palette="smoked-lilac"] .projects-stack .project-desc {
+    display: block;
+    overflow: visible;
+    -webkit-line-clamp: unset;
+    font-size: 0.86rem;
+    line-height: 1.85;
+    margin-bottom: 14px;
+  }
+  html[data-lab-palette="smoked-lilac"] .projects-stack .project-metrics {
+    border: 0;
+    gap: 8px 14px;
+    padding: 0;
+    margin: 0 0 16px;
+  }
+  html[data-lab-palette="smoked-lilac"] .projects-stack .project-metrics li { border-left: 1px solid var(--border); color: var(--text-secondary); }
+  html[data-lab-palette="smoked-lilac"] .projects-stack .project-tech { gap: 6px; }
+  html[data-lab-palette="smoked-lilac"] .projects-stack .project-tech .skill-tag { padding: 3px 9px; font-size: 0.7rem; }
+  html[data-lab-palette="smoked-lilac"] .projects-stack .project-link { color: var(--accent); margin-top: 18px; }
+  html[data-lab-palette="smoked-lilac"] .projects-stack .project-watermark { display: none; }
+  html[data-lab-palette="smoked-lilac"] .featured-card-label { color: var(--accent); }
+  html[data-lab-palette="smoked-lilac"] .feature-switch-pill { background: transparent; border-color: var(--border); box-shadow: none; }
+  html[data-lab-palette="smoked-lilac"] .feature-switch-pill.is-active { background: var(--lab-accent-wash); border-color: var(--accent); }
+  html[data-lab-palette="smoked-lilac"] :is(.feature-switch-pill .fsp-num, .project-number, .project-link, .project-card-m .project-link) { color: var(--accent); }
+  html[data-lab-palette="smoked-lilac"] .project-row { background: var(--bg-raised); border-color: var(--border); }
+  html[data-lab-palette="smoked-lilac"] :is(.project-progress, .back-to-top, .ai-trigger-btn) {
+    background: var(--glass-bg);
+    border-color: var(--border);
+    box-shadow: var(--lab-shadow);
+  }
+  html[data-lab-palette="smoked-lilac"] :is(.project-progress-name, .project-progress-count b) { color: var(--text-primary); }
+  html[data-lab-palette="smoked-lilac"] .ai-trigger-dot { box-shadow: none; animation: none; }
+  html[data-lab-palette="smoked-lilac"] .ai-trigger-icon { color: var(--accent); }
+
+  #labPaletteDock {
+    gap: 10px;
+    background: var(--bg-raised);
+    border-color: var(--border);
+    box-shadow: 0 8px 28px rgb(0 0 0 / 0.15);
+    color: var(--text-primary);
+  }
+  #labPaletteDock .lab-dock-badge { color: var(--text-secondary); font-family: var(--font-sans); font-weight: 500; }
+  #labPaletteDock .lab-dock-dot { background: #a68bb8; box-shadow: none; }
+  #labPaletteDock .lab-dock-switch { background: var(--glass-bg); border-color: var(--border); color: var(--text-primary); font-family: inherit; cursor: pointer; min-height: 44px; }
+  #labPaletteDock .lab-dock-back { color: var(--text-secondary); }
+  @media (max-width: 1100px) {
+    html[data-lab-palette="smoked-lilac"] .project-progress { display: none; }
+  }
+  @media (max-width: 768px) {
+    html[data-lab-palette="smoked-lilac"] .hero-card { padding: 22px !important; border: 1px solid var(--border) !important; border-radius: 18px; }
+    html[data-lab-palette="smoked-lilac"] .hero-grid { gap: 36px; }
+    html[data-lab-palette="smoked-lilac"] .hero { padding-top: 112px; }
+    html[data-lab-palette="smoked-lilac"] .hero-visual { order: 0; }
+    html[data-lab-palette="smoked-lilac"] .hero-cta { flex-direction: row; gap: 12px; }
+    html[data-lab-palette="smoked-lilac"] .hero-cta .btn { width: auto; flex: 1; padding-inline: 16px; }
+    html[data-lab-palette="smoked-lilac"] .refined-detail { max-width: 28ch; }
+    html[data-lab-palette="smoked-lilac"] .projects-stack:not([data-deck-layout="stack"]) .project-card-stage { padding: 20px; gap: 24px; }
+    html[data-lab-palette="smoked-lilac"] .projects-stack .project-title { font-size: 1.25rem; }
+    html[data-lab-palette="smoked-lilac"] .projects-stack .project-visual { aspect-ratio: 16 / 10; }
+    #labPaletteDock { left: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); padding: 6px 8px; gap: 6px; max-width: calc(100vw - 88px); }
+    #labPaletteDock .lab-dock-badge span { display: none; }
+    #labPaletteDock .lab-dock-back { display: inline-flex; align-items: center; min-height: 44px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html[data-lab-palette="smoked-lilac"] .hero-status-dot { animation: none; }
+  }
+</style>
+
+<script>
+  let paletteAbort: AbortController | null = null;
+
+  function teardownPalette() {
+    paletteAbort?.abort();
+    paletteAbort = null;
+    document.documentElement.removeAttribute('data-lab-palette');
+  }
+
+  function mountPalette() {
+    teardownPalette();
+    if (!document.getElementById('labPaletteRoot')) return;
+    const ac = new AbortController();
+    paletteAbort = ac;
+    let enabled = true;
+    const apply = () => {
+      document.documentElement.toggleAttribute('data-lab-palette', enabled);
+      if (enabled) document.documentElement.dataset.labPalette = 'smoked-lilac';
+      const button = document.getElementById('labPaletteToggle');
+      button?.setAttribute('aria-pressed', String(enabled));
+      if (button) button.textContent = enabled ? '对比正式版' : '查看实验版';
+      // Recompute the deck when changing typography and content height.
+      requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+    };
+    apply();
+    document.getElementById('labPaletteToggle')?.addEventListener('click', () => {
+      enabled = !enabled;
+      apply();
+    }, { signal: ac.signal });
+  }
+
+  document.addEventListener('astro:before-swap', teardownPalette);
+  document.addEventListener('astro:page-load', mountPalette);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', mountPalette, { once: true });
+  } else {
+    mountPalette();
+  }
+</script>

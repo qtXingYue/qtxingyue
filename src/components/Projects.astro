@@ -6,8 +6,9 @@ import { featured, projectsFeature, projectsDepth, projectsIndex } from '../data
 
 interface Props {
   labMode?: 'curated' | 'flagship';
+  refined?: boolean;
 }
-const { labMode } = Astro.props;
+const { labMode, refined = false } = Astro.props;
 const enableYueyiHud = Boolean(labMode);
 const enablePreview = Boolean(labMode);
 const enableSharedBadge = labMode === 'flagship';
@@ -84,6 +85,7 @@ const featureShortNames: Record<string, string> = {
             total={projectsFeature.length}
             enableYueyiHud={enableYueyiHud}
             enableSharedBadge={enableSharedBadge}
+            refined={refined}
           />
           {i < projectsFeature.length - 1 && <div class="deck-runway" aria-hidden="true"></div>}
         </>
