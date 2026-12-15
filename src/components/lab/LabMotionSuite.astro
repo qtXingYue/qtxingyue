@@ -943,6 +943,7 @@ const cmdItems: CmdItem[] = isFlagship
     activeAbort = controller;
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const scrollBehavior = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' as const : 'smooth' as const;
     const finePointer = window.matchMedia('(pointer: fine)').matches;
     const cleanups: Array<() => void> = [];
 
@@ -1362,15 +1363,15 @@ const cmdItems: CmdItem[] = isFlagship
           return;
         }
         if (item.action === 'contact') {
-          document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' });
+          document.getElementById('contact')?.scrollIntoView({ behavior: scrollBehavior() });
           window.setTimeout(() => {
             document.getElementById('contactName')?.focus();
-          }, 420);
+          }, scrollBehavior() === 'instant' ? 0 : 420);
           return;
         }
         if (item.href) {
           if (item.href.startsWith('#')) {
-            document.querySelector(item.href)?.scrollIntoView({ behavior: 'smooth' });
+            document.querySelector(item.href)?.scrollIntoView({ behavior: scrollBehavior() });
           } else {
             navigateSpa(item.href);
           }

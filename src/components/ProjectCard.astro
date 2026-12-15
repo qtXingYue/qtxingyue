@@ -35,7 +35,7 @@ const linkHref = p.link
 >
   <div class="project-card-inner">
     <!-- 堆叠露顶黑金刊眉：与 00 号卡 COVER STORY 统一排版，无厚重窗口壳；被叠压时可点击回翻 -->
-    <div class="deck-spine" data-deck-jump={i} title={`定位至 ${p.num} · ${p.title}`}>
+    <button type="button" class="deck-spine" data-deck-jump={i} aria-label={`展开 ${p.num} · ${p.title}`} title={`定位至 ${p.num} · ${p.title}`}>
       <span class="deck-spine-left">
         <span class="deck-spine-kicker">
           FEATURE · <span transition:name={enableSharedBadge && slug ? `pn-${slug}` : undefined}>{p.num}</span>
@@ -48,7 +48,7 @@ const linkHref = p.link
         {p.highlight && <span class="deck-spine-kpi">{p.highlight.value}</span>}
         <span class="deck-spine-idx">{String(i + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}</span>
       </span>
-    </div>
+    </button>
     <div class="project-card-stage">
     <div class="project-visual" style={`background:${p.gradient}`} data-proj-emoji={p.emoji}>
 

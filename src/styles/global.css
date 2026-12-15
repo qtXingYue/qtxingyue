@@ -931,7 +931,7 @@ a:hover { color: var(--gold); }
   opacity: 0.85 !important;
   transition: opacity 240ms ease;
 }
-.projects-stack .project-card.is-current::before,
+.projects-stack .project-card:focus-within::before,
 .projects-stack .project-card:hover::before {
   animation-play-state: running;
   opacity: 1 !important;
@@ -953,6 +953,12 @@ a:hover { color: var(--gold); }
 }
 /* 无缝黑金刊眉：不割裂卡面，只以底部渐隐香槟金发丝线分隔 */
 .deck-spine {
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   position: relative;
   height: var(--deck-step);
   flex-shrink: 0;
@@ -965,6 +971,10 @@ a:hover { color: var(--gold); }
   cursor: pointer;
   user-select: none;
   transition: background-color 220ms ease;
+}
+.deck-spine:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -3px;
 }
 .deck-spine::after {
   content: '';
@@ -1750,56 +1760,54 @@ html:not(.theme-transitioning)::view-transition-new(root) {
     0 26px 66px oklch(0% 0 0 / 0.48),
     0 0 32px rgba(224, 169, 109, 0.2);
 }
-@media (max-width: 860px), (prefers-reduced-motion: reduce) {
-  .feature-band { display: none; }
-  .deck-runway,
-  .deck-spine,
-  .projects-stack--feature::after,
-  .project-card-stage::after,
-  .projects-stack .project-card-inner::after {
-    display: none !important;
-  }
-  .projects-stack {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-lg);
-    padding-bottom: var(--space-xl);
-    isolation: auto;
-  }
-  .projects-stack .project-card {
-    position: relative !important;
-    top: auto !important;
-    height: auto !important;
-    z-index: auto !important;
-    margin-bottom: 0 !important;
-    transform: none !important;
-    will-change: auto !important;
-    box-shadow: 0 12px 32px oklch(0% 0 0 / 0.28) !important;
-  }
-  .projects-stack .project-card::before,
-  .featured-card::before {
-    animation: none !important;
-  }
-  .projects-stack .project-card-inner {
-    height: auto;
-  }
-  .project-card-stage {
-    grid-template-columns: 1fr !important;
-    gap: var(--space-xl);
-    padding: var(--space-xl);
-  }
-  .projects-stack .project-visual {
-    height: auto;
-    aspect-ratio: 16 / 10;
-  }
-  .projects-stack .project-eyebrow {
-    display: flex;
-  }
-  .projects-stack .project-desc {
-    display: block;
-    -webkit-line-clamp: unset;
-    overflow: visible;
-  }
+/* Use normal flow until the engine verifies that the full deck fits. */
+.feature-band:has(+ .projects-stack:not([data-deck-layout="stack"])) { display: none; }
+.projects-stack:not([data-deck-layout="stack"]) .deck-runway,
+.projects-stack:not([data-deck-layout="stack"]) .deck-spine,
+.projects-stack:not([data-deck-layout="stack"])::after,
+.projects-stack:not([data-deck-layout="stack"]) .project-card-stage::after,
+.projects-stack:not([data-deck-layout="stack"]) .project-card-inner::after {
+  display: none !important;
+}
+.projects-stack:not([data-deck-layout="stack"]) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  padding-bottom: var(--space-xl);
+  isolation: auto;
+}
+.projects-stack:not([data-deck-layout="stack"]) .project-card {
+  position: relative !important;
+  top: auto !important;
+  height: auto !important;
+  z-index: auto !important;
+  margin-bottom: 0 !important;
+  transform: none !important;
+  will-change: auto !important;
+  box-shadow: 0 12px 32px oklch(0% 0 0 / 0.28) !important;
+}
+.projects-stack:not([data-deck-layout="stack"]) .project-card::before {
+  animation: none !important;
+}
+.projects-stack:not([data-deck-layout="stack"]) .project-card-inner {
+  height: auto;
+}
+.projects-stack:not([data-deck-layout="stack"]) .project-card-stage {
+  grid-template-columns: 1fr !important;
+  gap: var(--space-xl);
+  padding: var(--space-xl);
+}
+.projects-stack:not([data-deck-layout="stack"]) .project-visual {
+  height: auto;
+  aspect-ratio: 16 / 10;
+}
+.projects-stack:not([data-deck-layout="stack"]) .project-eyebrow {
+  display: flex;
+}
+.projects-stack:not([data-deck-layout="stack"]) .project-desc {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
 }
 
 /* ═══ PROJECT PROGRESS WIDGET ═══ */

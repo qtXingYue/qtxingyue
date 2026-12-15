@@ -6,7 +6,9 @@
 import { bindCardFx, bindGlowFocus } from './card-fx.js';
 import { api, ApiError } from '../lib/api';
 
-const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+let prefersReducedMotion = reducedMotionQuery.matches;
+const scrollBehavior = () => prefersReducedMotion ? 'instant' : 'smooth';
 const CSS_SCROLL_DRIVEN = typeof CSS !== 'undefined' && !!CSS.supports && CSS.supports('animation-timeline: scroll()');
 
 // ═══ TURBO TOP LOADER (毫秒级顶部极速光感进度条) ═══
@@ -34,42 +36,79 @@ document.addEventListener('astro:page-load', () => {
 });
 
 // ═══ MOBILE DRAWER (移动端汉堡菜单) ═══
+let disposeDrawer = () => {};
 function initDrawer() {
+  disposeDrawer();
   const hamburger = document.getElementById('hamburger');
   const drawer = document.getElementById('mobileDrawer');
   const backdrop = document.getElementById('drawerBackdrop');
   const closeBtn = document.getElementById('drawerClose');
   if (!hamburger || !drawer) return;
+  const controller = new AbortController();
+  const { signal } = controller;
+  let previousOverflow = '';
 
   function openDrawer() {
+    previousOverflow = document.body.style.overflow;
     hamburger.classList.add('open');
     hamburger.setAttribute('aria-expanded', 'true');
     drawer.classList.add('open');
+    drawer.inert = false;
+    drawer.setAttribute('aria-hidden', 'false');
     if (backdrop) backdrop.classList.add('open');
     document.body.style.overflow = 'hidden';
+    closeBtn?.focus();
   }
 
-  function closeDrawer() {
+  function closeDrawer(restoreFocus = true) {
+    const wasOpen = drawer.classList.contains('open');
     hamburger.classList.remove('open');
     hamburger.setAttribute('aria-expanded', 'false');
     drawer.classList.remove('open');
+    drawer.inert = true;
+    drawer.setAttribute('aria-hidden', 'true');
     if (backdrop) backdrop.classList.remove('open');
-    document.body.style.overflow = '';
+    if (wasOpen) document.body.style.overflow = previousOverflow;
+    if (wasOpen && restoreFocus) hamburger.focus();
   }
 
   hamburger.onclick = () => {
     if (drawer.classList.contains('open')) closeDrawer();
     else openDrawer();
   };
-  if (closeBtn) closeBtn.onclick = closeDrawer;
-  if (backdrop) backdrop.onclick = closeDrawer;
-
-  drawer.querySelectorAll('a').forEach(link => {
-    link.onclick = () => {
-      if (drawer.classList.contains('open')) closeDrawer();
-    };
-  });
+  if (closeBtn) closeBtn.onclick = () => closeDrawer();
+  if (backdrop) backdrop.onclick = () => closeDrawer();
+  // Delegate on the drawer so anchor scrolling cannot overwrite the close handler.
+  drawer.onclick = (event) => {
+    if (event.target instanceof Element && event.target.closest('a')) closeDrawer();
+  };
+  document.addEventListener('keydown', (event) => {
+    if (!drawer.classList.contains('open')) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeDrawer();
+    } else if (event.key === 'Tab') {
+      const items = Array.from(drawer.querySelectorAll('a[href], button:not([disabled])'));
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+    }
+  }, { signal });
+  window.addEventListener('resize', () => {
+    if (window.innerWidth > 768) closeDrawer(false);
+  }, { signal });
+  disposeDrawer = () => {
+    closeDrawer(false);
+    controller.abort();
+  };
 }
+document.addEventListener('astro:before-swap', () => disposeDrawer());
 
 // ═══ ENTRANCE ANIMATION (首屏文字逐行浮现) ═══
 function runEntrance() {
@@ -229,7 +268,7 @@ function getShouldStack() {
   return !window.matchMedia('(max-width: 860px), (prefers-reduced-motion: reduce)').matches;
 }
 
-// ── Card Deck Engine v2：等高同步脱钩 + 接触式二次缓出景深，纯 scrollY 无状态计算，往回滚动 100% 严格可逆 ──
+// Scroll-derived transforms remain reversible, with zero velocity at each handoff.
 let stackCards = [];
 let stackStarts = [];
 let stackCardHeight = 400;
@@ -297,9 +336,48 @@ function layoutTop(el) {
 
 // 遍历非 sticky 容器内所有子块（含 .deck-runway 滚程块），精确推算每张卡触达 sticky top 的 scrollY
 function measureStack() {
-  if (!stackEnabled || !stackCards.length) return;
+  if (!stackCards.length) return;
+  if (stackRaf) cancelAnimationFrame(stackRaf);
+  stackRaf = 0;
   const vh = window.innerHeight;
   const stack = stackCards[0].parentElement;
+  stack.style.removeProperty('--deck-card-h');
+  stack.dataset.deckLayout = getShouldStack() ? 'stack' : 'flow';
+  stackEnabled = getShouldStack();
+
+  if (stackEnabled) {
+    // Keep equal heights while allowing wrapped text and larger fonts to fit.
+    const requiredHeight = Math.ceil(Math.max(...stackCards.map(card => {
+      const stage = card.querySelector('.project-card-stage');
+      const body = card.querySelector('.project-card-body');
+      const spine = card.querySelector('.deck-spine');
+      const style = getComputedStyle(stage);
+      return Math.max(card.offsetHeight, body.scrollHeight + spine.offsetHeight +
+        parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + 4);
+    })));
+    stack.style.setProperty('--deck-card-h', `${requiredHeight}px`);
+    const lastTop = parseFloat(getComputedStyle(stackCards[stackCards.length - 1]).top) || 0;
+    stackEnabled = lastTop + requiredHeight + 24 <= vh;
+  }
+
+  if (!stackEnabled) {
+    stack.dataset.deckLayout = 'flow';
+    stack.style.removeProperty('--deck-card-h');
+    stackStarts = [];
+    anchorThresholds = [];
+    currentProjectIdx = -1;
+    stackCards.forEach(card => {
+      card.style.transform = '';
+      card.style.removeProperty('--stack-dim');
+      card.style.removeProperty('--buried');
+      card.classList.remove('is-current', 'is-buried');
+      stackLastWrite.delete(card);
+    });
+    featurePills.forEach(pill => pill.classList.remove('is-active'));
+    setProjectsProgressVisible(false);
+    return;
+  }
+
   const stackStyle = getComputedStyle(stack);
   stackCardHeight = stackCards[0].offsetHeight || 400;
 
@@ -320,8 +398,8 @@ function measureStack() {
   anchorThresholds = progressAnchors.map((el) => {
     const cardIdx = stackCards.indexOf(el);
     if (cardIdx >= 0) {
-      const contactSpan = Math.min(stackCardHeight * 0.65, 290);
-      return stackStarts[cardIdx] - contactSpan * 0.42;
+      // Switch the label when the incoming card reaches its resting position.
+      return stackStarts[cardIdx] - 1;
     }
     return layoutTop(el) - vh * 0.42;
   });
@@ -368,11 +446,11 @@ function renderStack() {
       const end = stackStarts[j];
       const start = Math.max(stackStarts[j - 1], end - contactSpan);
       const raw = Math.min(Math.max((scrollY - start) / Math.max(end - start, 1), 0), 1);
-      // 幂次曲线 (raw^1.65)：向下压叠起手柔和，向上回滑首帧高斜率即时弹升回亮，且 100% 双向对称无滞后
-      buried += raw <= 0 ? 0 : raw >= 1 ? 1 : Math.pow(raw, 1.65);
+      // Smootherstep has zero first and second derivatives at both endpoints.
+      buried += raw * raw * raw * (raw * (raw * 6 - 15) + 10);
     }
 
-    if (buried <= 0.002) {
+    if (buried === 0) {
       writeCardStyle(card, 'none', '0', '0', false);
     } else {
       const scale = 1 - buried * 0.036;
@@ -408,10 +486,10 @@ function scrollToDeckCard(idx) {
   if (stackEnabled && stackStarts[idx] !== undefined) {
     window.scrollTo({
       top: Math.max(0, stackStarts[idx] + 2),
-      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      behavior: scrollBehavior(),
     });
   } else {
-    card.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' });
+    card.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
   }
 }
 
@@ -455,22 +533,6 @@ function initStacking() {
     };
   });
 
-  if (!getShouldStack()) {
-    stackCards.forEach((card) => {
-      card.style.top = '';
-      card.style.zIndex = '';
-      card.style.transform = '';
-      card.style.transformOrigin = '';
-      card.style.removeProperty('--stack-dim');
-      card.style.removeProperty('--buried');
-      card.classList.remove('is-current', 'is-buried');
-      stackLastWrite.delete(card);
-    });
-    if (projectProgress) projectProgress.classList.remove('active');
-    currentProjectIdx = -1;
-    return;
-  }
-
   currentProjectIdx = -1;
   stackCards.forEach((card, i) => {
     card.style.setProperty('--card-i', i);
@@ -479,7 +541,6 @@ function initStacking() {
     stackLastWrite.delete(card);
   });
 
-  stackEnabled = true;
   measureStack();
 
   if ('ResizeObserver' in window) {
@@ -490,13 +551,14 @@ function initStacking() {
       requestAnimationFrame(() => { measureQueued = false; measureStack(); });
     });
     stackResizeObserver.observe(document.body);
+    stackCards.forEach(card => stackResizeObserver.observe(card.querySelector('.project-card-body')));
   }
 }
 
 // 键盘上下导航
 window.addEventListener('keydown', (e) => {
   if (!projectProgress || !projectProgress.classList.contains('active')) return;
-  if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+  if (document.activeElement?.matches('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="slider"], [role="listbox"]')) return;
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     const direction = e.key === 'ArrowDown' ? 1 : -1;
     const targetIdx = Math.min(Math.max(0, currentProjectIdx + direction), progressAnchors.length - 1);
@@ -507,10 +569,22 @@ window.addEventListener('keydown', (e) => {
       if (cardIdx >= 0) {
         scrollToDeckCard(cardIdx);
       } else {
-        el.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' });
+        el.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
       }
     }
   }
+});
+reducedMotionQuery.addEventListener('change', () => {
+  prefersReducedMotion = reducedMotionQuery.matches;
+  initStacking();
+});
+
+document.addEventListener('astro:before-swap', () => {
+  stackEnabled = false;
+  if (stackRaf) cancelAnimationFrame(stackRaf);
+  stackRaf = 0;
+  stackResizeObserver?.disconnect();
+  clearTimeout(resizeTimer);
 });
 
 let resizeTimer;
@@ -609,14 +683,14 @@ function initScrollAnchors() {
     link.onclick = (e) => {
       const href = link.getAttribute('href');
       if (!href || href.length < 2) return;
-      const target = document.querySelector(href);
+      const target = document.getElementById(decodeURIComponent(href.slice(1)));
       if (target) {
         e.preventDefault();
         const deckIdx = stackCards.indexOf(target);
         if (deckIdx >= 0) {
           scrollToDeckCard(deckIdx);
         } else {
-          target.scrollIntoView({ behavior: 'smooth' });
+          target.scrollIntoView({ behavior: scrollBehavior() });
         }
       }
     };
@@ -626,7 +700,7 @@ function initScrollAnchors() {
     brand.onclick = (e) => {
       if (window.location.pathname === '/' || window.location.pathname === '') {
         e.preventDefault();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: scrollBehavior() });
         if (window.location.hash) {
           history.pushState('', document.title, window.location.pathname + window.location.search);
         }
@@ -636,7 +710,7 @@ function initScrollAnchors() {
 
   const btt = document.getElementById('backToTop');
   if (btt) {
-    btt.onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
+    btt.onclick = () => window.scrollTo({ top: 0, behavior: scrollBehavior() });
   }
 }
 
@@ -686,7 +760,10 @@ function reportAnalytics() {
 
 // ═══ 字体回流兜底 ═══
 if (document.fonts && document.fonts.ready) {
-  document.fonts.ready.then(() => { if (window.ScrollTrigger) window.ScrollTrigger.refresh(); });
+  document.fonts.ready.then(() => {
+    measureStack();
+    if (window.ScrollTrigger) window.ScrollTrigger.refresh();
+  });
 }
 
 // ═══ UNIFIED PAGE LOAD LIFECYCLE (Astro 5 ClientRouter 核心生命周期中枢) ═══
