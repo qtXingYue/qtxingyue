@@ -7,7 +7,6 @@ interface Props {
   total?: number;
   enableYueyiHud?: boolean;
   enableSharedBadge?: boolean;
-  refined?: boolean;
 }
 const {
   project: p,
@@ -15,14 +14,7 @@ const {
   total = 4,
   enableYueyiHud = false,
   enableSharedBadge = false,
-  refined = false,
 } = Astro.props;
-const shortTitles: Record<string, string> = {
-  '01': '多平台广告数据',
-  '03': '浏览器自动化',
-  '04': '安卓协议分析',
-  '15': '月忆',
-};
 const isRpa = p.num === '03';
 const isAndroid = p.num === '04';
 const isYueyi = p.num === '15';
@@ -44,23 +36,18 @@ const linkHref = p.link
   <div class="project-card-inner">
     <!-- 堆叠露顶黑金刊眉：与 00 号卡 COVER STORY 统一排版，无厚重窗口壳；被叠压时可点击回翻 -->
     <button type="button" class="deck-spine" data-deck-jump={i} aria-label={`展开 ${p.num} · ${p.title}`} title={`定位至 ${p.num} · ${p.title}`}>
-      {refined && <span class="deck-spine-refined">
-        <span class="deck-spine-order">{String(i + 1).padStart(2, '0')}</span>
-        <span class="deck-spine-name">{shortTitles[p.num] || p.title}</span>
-      </span>}
-      <span class:list={['deck-spine-left', { 'refined-original': refined }]}>
+      <span class="deck-spine-left">
         <span class="deck-spine-kicker">
           FEATURE · <span transition:name={enableSharedBadge && slug ? `pn-${slug}` : undefined}>{p.num}</span>
         </span>
         <i class="deck-spine-sep" aria-hidden="true">·</i>
         <span class="deck-spine-title">{p.title}</span>
       </span>
-      <span class:list={['deck-spine-right', { 'refined-original': refined }]}>
+      <span class="deck-spine-right">
         <span class="deck-spine-restore" aria-hidden="true">↑ 展开</span>
         {p.highlight && <span class="deck-spine-kpi">{p.highlight.value}</span>}
         <span class="deck-spine-idx">{String(i + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}</span>
       </span>
-      {refined && <span class="deck-spine-refined deck-spine-action" aria-hidden="true">↑ 展开</span>}
     </button>
     <div class="project-card-stage">
     <div class="project-visual" style={`background:${p.gradient}`} data-proj-emoji={p.emoji}>
