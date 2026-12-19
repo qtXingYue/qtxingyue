@@ -700,6 +700,36 @@ async function dispatch(context) {
   const p = url.pathname;
   const m = request.method;
 
+  // codebuddy 代理：/cb-api/* 原样转发到 AU1 服务器的 nginx（再转本机 8100），与旧阿里云时代路径一致
+  if (p === "/cb-api" || p.startsWith("/cb-api/")) {
+    const origin = env.CB_ORIGIN || "https://au1.qtxingyue.me";
+    const init = { method: m, headers: new Headers(request.headers), redirect: "manual" };
+    init.headers.delete("host");
+    if (m !== "GET" && m !== "HEAD") {
+      init.body = request.body;
+      init.duplex = "half";
+    }
+    try {
+      return await fetch(origin + p + url.search, init);
+    } catch {
+      return err(502, "codebuddy upstream unavailable");
+    }
+  }
+  // aiedit 远程代码读写：/aiedit/* 原样转发到 AU1 的 aiedit 服务（nginx 再转本机 8200），令牌鉴权在服务端
+  if (p === "/aiedit" || p.startsWith("/aiedit/")) {
+    const origin = env.CB_ORIGIN || "https://au1.qtxingyue.me";
+    const init = { method: m, headers: new Headers(request.headers), redirect: "manual" };
+    init.headers.delete("host");
+    if (m !== "GET" && m !== "HEAD") {
+      init.body = request.body;
+      init.duplex = "half";
+    }
+    try {
+      return await fetch(origin + (p === "/aiedit" ? "/aiedit/" : p) + url.search, init);
+    } catch {
+      return err(502, "aiedit upstream unavailable");
+    }
+  }
   // 公开接口
   if (p === "/api/analytics/hit" && m === "POST") return await analyticsHit(request, env);
   if (p === "/api/articles" && m === "GET") return await listArticles(env);
